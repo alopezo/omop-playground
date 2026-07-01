@@ -1,0 +1,87 @@
+# OS / editor local state
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Local assistant/tooling state
+.claude/
+
+# Environment and local secrets
+.env
+.env.*
+*.local
+!*.example
+!*.example.*
+
+# Docker/runtime data
+pg-data/
+postgres-data/
+docker-data/
+*.pid
+*.lock
+
+# Node / Angular
+node_modules/
+dist/
+tmp/
+out-tsc/
+bazel-out/
+.angular/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# R / HADES
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+renv/library/
+renv/staging/
+
+# OMOP vocabularies and downloaded/generated datasets
+vocabularies/
+athena/
+Athena/
+**/vocabulary_download*/
+**/VOCABULARY*.csv
+**/CONCEPT*.csv
+**/DRUG_STRENGTH*.csv
+**/RELATIONSHIP*.csv
+**/DOMAIN*.csv
+**/CLASS*.csv
+**/*eunomia*.sqlite
+**/*eunomia*.db
+**/*eunomia*.rds
+
+# Generated exports, dumps, and bulky data artifacts
+exports/
+*.dump
+*.backup
+*.bak
+*.sql.gz
+*.csv.gz
+*.tsv.gz
+*.parquet
+*.feather
+*.fst
+
+# Logs
+logs/
+*.log

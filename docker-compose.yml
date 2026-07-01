@@ -1,0 +1,73 @@
+services:
+
+  # ── Base de datos PostgreSQL con schema OMOP CDM ──────────────────────────
+  db:
+    image: postgres:15
+    container_name: omop-db
+    environment:
+      POSTGRES_USER: omop
+      POSTGRES_PASSWORD: omop
+      POSTGRES_DB: omop
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./config/cdm-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U omop -d omop"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── OHDSI WebAPI ──────────────────────────────────────────────────────────
+  webapi:
+    image: ohdsi/webapi:latest
+    container_name: omop-webapi
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATASOURCE_URL: jdbc:postgresql://db:5432/omop
+      DATASOURCE_USERNAME: omop
+      DATASOURCE_PASSWORD: omop
+      DATASOURCE_OHDSI_SCHEMA: ohdsi
+      SPRING_JPA_PROPERTIES_HIBERNATE_DEFAULT_SCHEMA: ohdsi
+      SPRING_BATCH_REPOSITORY_TABLEPREFIX: ohdsi.BATCH_
+      FLYWAY_DATASOURCE_URL: jdbc:postgresql://db:5432/omop
+      FLYWAY_DATASOURCE_USERNAME: omop
+      FLYWAY_DATASOURCE_PASSWORD: omop
+      FLYWAY_SCHEMAS: ohdsi
+      SERVER_PORT: "8080"
+      SECURITY_PROVIDER: "DisabledSecurity"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/WebAPI/info || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 60s
+
+  # ── OHDSI Atlas ───────────────────────────────────────────────────────────
+  atlas:
+    image: ohdsi/atlas:latest
+    container_name: omop-atlas
+    depends_on:
+      webapi:
+        condition: service_healthy
+    environment:
+      # Mismo origen que el proxy — resuelve CORS
+      WEBAPI_URL: http://localhost:8080/WebAPI/
+
+  # ── Proxy nginx: unifica Atlas y WebAPI en el mismo origen ───────────────
+  proxy:
+    image: nginx:alpine
+    container_name: omop-proxy
+    ports:
+      - "8080:80"
+    volumes:
+      - ./config/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - atlas
+      - webapi
+
+volumes:
+  pg-data:

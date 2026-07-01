@@ -1,0 +1,143 @@
+import { CsItem } from './api.service';
+
+// Central examples catalog: each example points to a destination module and carries the payload
+// that module knows how to apply.
+export interface Example {
+  module: string;
+  moduleLabel: string;
+  title: string;
+  description: string;
+  data: ExampleData;
+}
+
+export interface ExampleConceptSet {
+  name: string;
+  domain: string;
+  items: CsItem[];
+}
+
+export interface ExampleData {
+  dataset?: string;
+  conceptSets?: ExampleConceptSet[];
+  [key: string]: any;
+}
+
+export const EXAMPLES: Example[] = [
+  {
+    module: 'longitudinal',
+    moduleLabel: 'Longitudinal',
+    title: 'Chronic conditions, 2000–2020',
+    description: 'Yearly incidence of three common chronic conditions (Asthma, Dementia, COPD) across the whole base cohort.',
+    data: {
+      dataset: 'cdm_danish',
+      gender: '',
+      baseInclusion: [],
+      startDate: '2000-01-01',
+      endDate: '2020-01-01',
+      granularity: 'year',
+      measure: 'incidence',
+      eventNames: ['Asthma', 'Dementia', 'COPD'],
+      conceptSets: [
+        {
+          name: 'Asthma',
+          domain: 'Condition',
+          items: [{ conceptId: 317009, isExcluded: false, includeDescendants: true, includeMapped: true }],
+        },
+        {
+          name: 'Dementia',
+          domain: 'Condition',
+          items: [{ conceptId: 4182210, isExcluded: false, includeDescendants: true, includeMapped: true }],
+        },
+        {
+          name: 'COPD',
+          domain: 'Condition',
+          items: [{ conceptId: 255573, isExcluded: false, includeDescendants: true, includeMapped: true }],
+        },
+      ],
+    },
+  },
+  {
+    module: 'treatment-effect',
+    moduleLabel: 'Treatment Effect',
+    title: 'GI bleeding after celecoxib vs diclofenac',
+    description: 'Reproduce the OHDSI training example: compare gastrointestinal bleeding after celecoxib initiation versus diclofenac initiation in the Eunomia GiBleed dataset.',
+    data: {
+      dataset: 'cdm',
+      gender: '',
+      baseInclusionNames: ['Celecoxib or diclofenac'],
+      treatmentNames: ['Celecoxib', 'Diclofenac'],
+      outcomeNames: ['GI bleed'],
+      includeOthers: false,
+      design: {
+        type: 'new-user-active-comparator',
+        enabled: true,
+        washoutDays: 365,
+        priorObservationDays: 365,
+        riskWindowStartDays: 0,
+        riskWindowEndDays: 1095,
+        excludePriorOutcome: true,
+      },
+      conceptSets: [
+        {
+          name: 'Celecoxib or diclofenac',
+          domain: 'Drug',
+          items: [
+            { conceptId: 1118084, isExcluded: false, includeDescendants: true, includeMapped: true },
+            { conceptId: 1124300, isExcluded: false, includeDescendants: true, includeMapped: true },
+          ],
+        },
+        {
+          name: 'Celecoxib',
+          domain: 'Drug',
+          items: [{ conceptId: 1118084, isExcluded: false, includeDescendants: true, includeMapped: true }],
+        },
+        {
+          name: 'Diclofenac',
+          domain: 'Drug',
+          items: [{ conceptId: 1124300, isExcluded: false, includeDescendants: true, includeMapped: true }],
+        },
+        {
+          name: 'GI bleed',
+          domain: 'Condition',
+          items: [{ conceptId: 192671, isExcluded: false, includeDescendants: true, includeMapped: false }],
+        },
+      ],
+    },
+  },
+  {
+    module: 'treatment-effect',
+    moduleLabel: 'Treatment Effect',
+    title: 'Breast cancer prevention after BRCA1 mutation',
+    description: 'Among patients with a detected BRCA1 mutation, compare subsequent breast cancer rates for patients receiving prevention medication vs all other patients.',
+    data: {
+      dataset: 'cdm_brca',
+      gender: '',
+      baseInclusionNames: ['BRCA1 mutation'],
+      treatmentNames: ['Breast cancer prevention medication'],
+      outcomeNames: ['breast cancer'],
+      includeOthers: true,
+      design: { type: 'base-index', enabled: false },
+      conceptSets: [
+        {
+          name: 'BRCA1 mutation',
+          domain: 'Measurement',
+          items: [{ conceptId: 4135410, isExcluded: false, includeDescendants: true, includeMapped: false }],
+        },
+        {
+          name: 'Breast cancer prevention medication',
+          domain: 'Drug',
+          items: [
+            { conceptId: 1348265, isExcluded: false, includeDescendants: true, includeMapped: true },
+            { conceptId: 1436678, isExcluded: false, includeDescendants: true, includeMapped: true },
+            { conceptId: 1513103, isExcluded: false, includeDescendants: true, includeMapped: true },
+          ],
+        },
+        {
+          name: 'breast cancer',
+          domain: 'Condition',
+          items: [{ conceptId: 4112853, isExcluded: false, includeDescendants: true, includeMapped: false }],
+        },
+      ],
+    },
+  },
+];

@@ -1,0 +1,27 @@
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">Snolytical</div>
+      <div class="logo-sub">OMOP CDM</div>
+    </div>
+    <div class="ds-foot" *ngIf="state.selectedDataset">
+      <span class="muted">Active dataset</span>
+      <select [(ngModel)]="state.selectedDataset">
+        <option *ngFor="let d of state.datasets" [value]="d.key">{{ d.label }}</option>
+      </select>
+    </div>
+    <nav>
+      <a routerLink="/datasets" routerLinkActive="active">Datasets</a>
+      <a routerLink="/examples" routerLinkActive="active">Examples</a>
+      <a routerLink="/conceptsets" routerLinkActive="active">Concept Sets</a>
+      <a routerLink="/cohorts" routerLinkActive="active">Cohorts</a>
+      <a routerLink="/group-comparison" routerLinkActive="active">Group Comparison</a>
+      <a routerLink="/treatment-effect" routerLinkActive="active">Treatment Effect</a>
+      <a routerLink="/longitudinal" routerLinkActive="active">Longitudinal</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <router-outlet></router-outlet>
+  </main>
+</div>
