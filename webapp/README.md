@@ -40,6 +40,34 @@ Abrir **http://localhost:4300**.
 > El proxy `/api` → `:3001` ya está en `proxy.conf.json` y referenciado en `angular.json`,
 > así que `ng serve` solo (sin flags) también funciona si el puerto 4200 está libre.
 
+## Cómo correr (Docker demo)
+
+```bash
+docker compose up -d db webapi atlas proxy webapp-api webapp-ui
+```
+
+- Snolytical webapp: **http://localhost:4300**
+- Atlas/WebAPI proxy: **http://localhost:8080**
+- API directa: **http://localhost:3001/api/health**
+
+## HADES / CohortMethod (manual job)
+
+Preparar las cohortes persistentes para el ejemplo GiBleed:
+
+```bash
+curl -X POST http://localhost:3001/api/hades/prepare-cohorts
+```
+
+Esto reemplaza solo los cohort IDs reservados `9001`, `9002`, `9003` en `results.cohort`.
+
+Ejecutar CohortMethod:
+
+```bash
+docker compose --profile hades run --rm hades Rscript hades/run_cohortmethod.R
+```
+
+El resultado ajustado se imprime en consola y se guarda en `hades/output/cohortmethod-result.json`.
+
 ## Estado por fases
 - **P0 ✅** — scaffold, conexión a la base, `/api/datasets`, búsqueda de conceptos
 - **P1 ✅** — subsunción (`concept_ancestor`) + builder de concept sets vía WebAPI (alineado e interoperable con Atlas)
@@ -60,3 +88,4 @@ P1 (concept sets — fuente de verdad = WebAPI, compartida con Atlas):
 - `POST /api/conceptsets/resolve` — resuelve una expresión `{items:[{conceptId,isExcluded,includeDescendants,includeMapped}]}` → concept_ids
 - `GET /api/conceptsets` · `GET /api/conceptsets/:id`
 - `POST /api/conceptsets` (crear) · `PUT /api/conceptsets/:id` (actualizar ítems)
+- `POST /api/hades/prepare-cohorts` — prepara cohorts `9001/9002/9003` para HADES/CohortMethod

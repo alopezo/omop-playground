@@ -3,10 +3,12 @@ import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { ApiService, DatasetSummary } from './api.service';
 import { AppState } from './app-state.service';
+import { GenderPieComponent } from './gender-pie.component';
+import { TopCodesGridComponent } from './top-codes-grid.component';
 
 @Component({
   selector: 'app-datasets',
-  imports: [CommonModule],
+  imports: [CommonModule, GenderPieComponent, TopCodesGridComponent],
   template: `
     <h1>Datasets</h1>
     <p class="sub">CDM data sources available in this instance. Vocabulary is shared.</p>
@@ -52,6 +54,24 @@ import { AppState } from './app-state.service';
           {{ summary.longitudinal.multiEventPatients | number }} with two or more
           (avg {{ summary.longitudinal.avgEventsPerActivePatient }} per patient with data, max {{ summary.longitudinal.maxEventsForOnePatient }}).
         </p>
+
+        <h3>Gender &amp; age</h3>
+        <div class="breakdowns">
+          <div class="bd">
+            <app-gender-pie [counts]="summary.genderCounts"></app-gender-pie>
+          </div>
+          <div class="bd">
+            <h4>By age (decade)</h4>
+            <div *ngFor="let d of summary.ageBuckets" class="bar">
+              <span class="lbl">{{ d.decade }}s</span>
+              <span class="track"><span class="fill" [style.width.%]="d.n / maxAgeBucketN() * 100"></span></span>
+              <span class="num">{{ d.n | number }}</span>
+            </div>
+          </div>
+        </div>
+        <p class="hint">Age computed as of the dataset's latest recorded date ({{ summary.ageRefYear }}), not "today".</p>
+
+        <app-top-codes-grid [topCodes]="summary.topCodes"></app-top-codes-grid>
       </ng-container>
     </div>
   `,
@@ -75,6 +95,10 @@ export class DatasetsComponent implements OnInit, OnDestroy {
 
   activeLabel(): string {
     return this.state.datasets.find((d) => d.key === this.state.selectedDataset)?.label ?? '';
+  }
+
+  maxAgeBucketN(): number {
+    return Math.max(1, ...(this.summary?.ageBuckets ?? []).map((d) => d.n));
   }
 
   private loadSummary(key: string | undefined): void {

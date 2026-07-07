@@ -58,21 +58,53 @@ tbody tr:hover { background: #f7f9fc; }
 
 /* ===== datasets ===== */
 .ds-table tr.sel { background: #ecfdf5; }
-.ds-summary { margin-top: 1.25rem; max-width: 640px; }
+.ds-summary { margin-top: 1.25rem; }
 .ds-summary h2 { margin-top: 0; }
 .ds-summary h3 { font-size: 0.85rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.03em; margin: 1.25rem 0 0.25rem; }
 .ds-stats { display: flex; gap: 1.5rem; flex-wrap: wrap; }
 .stat { display: flex; flex-direction: column; gap: 0.2rem; }
 .stat-value { font-size: 1.3rem; font-weight: 600; color: #111827; }
 .stat-label { font-size: 0.78rem; color: #6b7280; }
+.ds-domain-table { max-width: 320px; }
 .ds-domain-table td { padding: 0.3rem 0.6rem 0.3rem 0; border-bottom: 1px solid #eceff3; }
 .ds-domain-table td.num { text-align: right; padding-right: 0; }
+.ds-summary .breakdowns { max-width: 640px; }
+
+.top-codes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 0.5rem; }
+.top-codes-col h4 { margin: 0 0 0.4rem; font-size: 0.78rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.03em; }
+.top-codes-col ol { margin: 0; padding-left: 1.1rem; font-size: 0.82rem; }
+.top-codes-col li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.2rem 0; border-bottom: 1px solid #f3f4f6; }
+.tc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-count { color: #6b7280; flex-shrink: 0; }
+
+/* Tooltip custom en CSS (en vez de title nativo, que depende del navegador/OS y tiene delay) —
+   aparece al instante a la izquierda del ítem, posicionado con el mismo mecanismo en toda la app. */
+.tooltip-host { position: relative; }
+.tooltip-host::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  transform: translate(-6px, -50%);
+  background: #111827;
+  color: #fff;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  padding: 0.3rem 0.55rem;
+  border-radius: 4px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.1s ease;
+  z-index: 20;
+}
+.tooltip-host:hover::after { opacity: 1; }
 
 /* ===== panels / concept sets ===== */
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .panel { border: 1px solid #e5e7eb; border-radius: 8px; padding: 1rem; }
 .atlas { font-size: 0.7rem; color: #534ab7; background: #eeedfe; padding: 0.1rem 0.4rem; border-radius: 4px; vertical-align: middle; }
-.search .row { gap: 0.6rem; }
+.search .row { gap: 0.6rem; align-items: center; }
 .search input[type="text"] { flex: 1; min-width: 200px; }
 .cname { font-size: 0.9rem; }
 .cmeta { color: #6b7280; }
@@ -105,6 +137,8 @@ tbody tr:hover { background: #f7f9fc; }
 .breakdowns { display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem; margin-top: 0.75rem; }
 .bd h4 { margin: 0 0 0.5rem; font-size: 0.85rem; color: #374151; }
 .grow { display: flex; justify-content: space-between; max-width: 200px; padding: 0.2rem 0; font-size: 0.9rem; }
+.grow .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.4rem; vertical-align: middle; }
+.gender-pie { width: 108px; height: 108px; max-width: 100%; border-radius: 50%; margin: 0.75rem auto 0; }
 .bar { display: grid; grid-template-columns: 3rem 1fr 3rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin: 0.15rem 0; }
 .bar .track { background: #eef2f7; border-radius: 4px; height: 14px; }
 .bar .fill { display: block; background: #1d9e75; height: 14px; border-radius: 4px; }
@@ -155,3 +189,6 @@ tbody tr:hover { background: #f7f9fc; }
 .matrix th.num, .matrix td.num { text-align: right; padding-right: 0.25rem; }
 .matrix .nsub { display: block; font-weight: 400; font-size: 0.78rem; color: #6b7280; }
 .gc-tablefoot { margin: 0.4rem 0.25rem 0; font-family: Georgia, "Times New Roman", serif; font-size: 0.78rem; font-style: italic; color: #6b7280; }
+.hades-panel { margin-top: 2rem; }
+.hades-table { max-width: 520px; }
+.cmd { display: block; margin-top: 0.5rem; padding: 0.6rem 0.75rem; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 6px; color: #374151; font-size: 0.82rem; overflow-x: auto; }

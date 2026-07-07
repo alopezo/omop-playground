@@ -69,5 +69,65 @@ services:
       - atlas
       - webapi
 
+  # ── Snolytical custom webapp API ──────────────────────────────────────────
+  webapp-api:
+    build:
+      context: ./webapp/api
+    container_name: omop-webapp-api
+    depends_on:
+      db:
+        condition: service_healthy
+      webapi:
+        condition: service_healthy
+    environment:
+      PORT: "3001"
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: omop
+      PGUSER: omop
+      PGPASSWORD: omop
+      WEBAPI_URL: http://webapi:8080/WebAPI
+      HADES_OUTPUT: /hades-output/cohortmethod-result.json
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./hades/output:/hades-output
+
+  # ── Snolytical custom webapp UI ───────────────────────────────────────────
+  webapp-ui:
+    build:
+      context: ./webapp/ui
+    container_name: omop-webapp-ui
+    depends_on:
+      - webapp-api
+    ports:
+      - "4300:80"
+
+  # ── HADES manual job runner (optional profile) ────────────────────────────
+  hades:
+    image: ohdsi/broadsea-hades:latest
+    platform: linux/amd64
+    profiles: ["hades"]
+    working_dir: /workspace
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: omop
+      DB_USER: omop
+      DB_PASS: omop
+      CDM_SCHEMA: cdm
+      RESULTS_SCHEMA: results
+      TARGET_ID: "9001"
+      COMPARATOR_ID: "9002"
+      OUTCOME_ID: "9003"
+      RISK_END: "1095"
+      RISK_END_ANCHOR: cohort start
+      HADES_OUTPUT: /workspace/hades/output/cohortmethod-result.json
+    volumes:
+      - .:/workspace
+
 volumes:
   pg-data:

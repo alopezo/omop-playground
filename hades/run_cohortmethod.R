@@ -1,23 +1,26 @@
 # Estudio comparativo con CohortMethod (HADES). Parametrizable por variables de entorno:
 #   CDM_SCHEMA (def cdm), RESULTS_SCHEMA (def results)
-#   TARGET_ID, COMPARATOR_ID, OUTCOME_ID (def 3,4,5 = GiBleed celecoxib/diclofenac/GIbleed)
+#   TARGET_ID, COMPARATOR_ID, OUTCOME_ID (def 9001,9002,9003 = app-prepared GiBleed cohorts)
 #   EXCLUDE_IDS (def "1118084,1124300")  -- conceptos a excluir de covariables
-#   RISK_END (def 0), RISK_END_ANCHOR (def "cohort end")  -- ventana de riesgo
+#   RISK_END (def 1095), RISK_END_ANCHOR (def "cohort start")  -- ventana de riesgo
+#   HADES_OUTPUT (def hades/output/cohortmethod-result.json)
 #
 # Estima el Hazard Ratio ajustado via propensity score matching + Cox.
 library(CohortMethod)
 library(DatabaseConnector)
+library(jsonlite)
 
 getenv <- function(k, d) { v <- Sys.getenv(k); if (nchar(v) == 0) d else v }
 
 CDM   <- getenv("CDM_SCHEMA", "cdm")
 RES   <- getenv("RESULTS_SCHEMA", "results")
-TARGET     <- as.integer(getenv("TARGET_ID", "3"))
-COMPARATOR <- as.integer(getenv("COMPARATOR_ID", "4"))
-OUTCOME    <- as.integer(getenv("OUTCOME_ID", "5"))
+TARGET     <- as.integer(getenv("TARGET_ID", "9001"))
+COMPARATOR <- as.integer(getenv("COMPARATOR_ID", "9002"))
+OUTCOME    <- as.integer(getenv("OUTCOME_ID", "9003"))
 EXCLUDE    <- as.integer(strsplit(getenv("EXCLUDE_IDS", "1118084,1124300"), ",")[[1]])
-RISK_END        <- as.integer(getenv("RISK_END", "0"))
-RISK_END_ANCHOR <- getenv("RISK_END_ANCHOR", "cohort end")
+RISK_END        <- as.integer(getenv("RISK_END", "1095"))
+RISK_END_ANCHOR <- getenv("RISK_END_ANCHOR", "cohort start")
+OUTPUT <- getenv("HADES_OUTPUT", "hades/output/cohortmethod-result.json")
 
 cd <- createConnectionDetails(
   dbms = "postgresql",
@@ -58,7 +61,31 @@ message(sprintf("   Tras matching 1:1: %d sujetos", nrow(matched)))
 
 om <- fitOutcomeModel(population = matched, modelType = "cox")
 res <- om$outcomeModelTreatmentEstimate
+hr <- exp(res$logRr)
+ciLow <- exp(res$logLb95)
+ciHigh <- exp(res$logUb95)
 cat("\n================= RESULTADO AJUSTADO =================\n")
 cat(sprintf("Hazard Ratio (target vs comparator): %.3f  IC95%% [%.3f, %.3f]\n",
-            exp(res$logRr), exp(res$logLb95), exp(res$logUb95)))
+            hr, ciLow, ciHigh))
 cat("======================================================\n")
+
+dir.create(dirname(OUTPUT), recursive = TRUE, showWarnings = FALSE)
+write_json(
+  list(
+    targetId = TARGET,
+    comparatorId = COMPARATOR,
+    outcomeId = OUTCOME,
+    cdmSchema = CDM,
+    resultsSchema = RES,
+    studyPopulationCount = nrow(studyPop),
+    matchedCount = nrow(matched),
+    psAuc = computePsAuc(ps),
+    hazardRatio = hr,
+    ci95Low = ciLow,
+    ci95High = ciHigh
+  ),
+  path = OUTPUT,
+  pretty = TRUE,
+  auto_unbox = TRUE
+)
+message(sprintf(">> Resultado JSON: %s", OUTPUT))

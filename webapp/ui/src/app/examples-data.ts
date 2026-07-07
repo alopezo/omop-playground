@@ -19,6 +19,10 @@ export interface ExampleConceptSet {
 export interface ExampleData {
   dataset?: string;
   conceptSets?: ExampleConceptSet[];
+  // Treatment Effect only: whether this example's design matches the HADES demo cohorts
+  // (celecoxib/diclofenac/GI-bleed, cohort_definition_id 9001/9002/9003), so Table 3 /
+  // the HADES panel are allowed to show whatever result is currently on disk.
+  hadesEligible?: boolean;
   [key: string]: any;
 }
 
@@ -77,6 +81,7 @@ export const EXAMPLES: Example[] = [
         riskWindowEndDays: 1095,
         excludePriorOutcome: true,
       },
+      hadesEligible: true,
       conceptSets: [
         {
           name: 'Celecoxib or diclofenac',

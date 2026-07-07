@@ -24,6 +24,10 @@ export interface DatasetSummary {
   personCount: number;
   dateRange: { minDate: string | null; maxDate: string | null };
   domainCounts: Record<string, number>;
+  genderCounts: { gender: string; n: number }[];
+  ageBuckets: { decade: number; n: number }[];
+  ageRefYear: number;
+  topCodes: Record<string, { conceptId: number; conceptName: string; vocabularyId: string; conceptCode: string; count: number }[]>;
   longitudinal: {
     zeroEventPatients: number;
     singleEventPatients: number;
@@ -50,6 +54,42 @@ export async function datasetSummary(datasetKey: string): Promise<DatasetSummary
 
   const dateRange = await datasetDateRange(datasetKey);
 
+  // Género y edad no tienen "evento índice" acá (es todo el dataset, no una cohorte) — se usa
+  // como referencia el año del dato más reciente del dataset, igual de arbitrario que "hoy" pero
+  // estable y consistente con dateRange ya mostrado arriba en el dashboard.
+  const ageRefYear = dateRange.maxDate ? new Date(dateRange.maxDate).getUTCFullYear() : new Date().getUTCFullYear();
+  const demoRows = await q<any>(`
+    SELECT gender_concept_id, (FLOOR((${ageRefYear} - year_of_birth) / 10) * 10)::int AS decade, COUNT(*) AS n
+    FROM ${schema}.person
+    GROUP BY GROUPING SETS ((gender_concept_id), (FLOOR((${ageRefYear} - year_of_birth) / 10) * 10))
+  `);
+  const genderCounts = demoRows
+    .filter((r) => r.gender_concept_id != null)
+    .map((r) => ({ gender: r.gender_concept_id == 8532 ? "Female" : r.gender_concept_id == 8507 ? "Male" : "Other", n: Number(r.n) }));
+  const ageBuckets = demoRows
+    .filter((r) => r.gender_concept_id == null && r.decade != null)
+    .map((r) => ({ decade: Number(r.decade), n: Number(r.n) }))
+    .sort((a, b) => a.decade - b.decade);
+
+  const topCodes: DatasetSummary["topCodes"] = {};
+  for (const [domain, dt] of Object.entries(DOMAIN_TABLE)) {
+    const rows = await q<any>(`
+      SELECT e.${dt.conceptCol} AS concept_id, c.concept_name, c.vocabulary_id, c.concept_code, COUNT(*) AS n
+      FROM ${schema}.${dt.table} e
+      JOIN vocab.concept c ON c.concept_id = e.${dt.conceptCol}
+      GROUP BY e.${dt.conceptCol}, c.concept_name, c.vocabulary_id, c.concept_code
+      ORDER BY n DESC
+      LIMIT 10
+    `);
+    topCodes[domain] = rows.map((r) => ({
+      conceptId: Number(r.concept_id),
+      conceptName: r.concept_name,
+      vocabularyId: r.vocabulary_id,
+      conceptCode: r.concept_code,
+      count: Number(r.n),
+    }));
+  }
+
   const perTableCounts = Object.values(DOMAIN_TABLE).map(
     (dt) => `SELECT person_id, COUNT(*) AS n FROM ${schema}.${dt.table} GROUP BY person_id`
   );
@@ -72,6 +112,10 @@ export async function datasetSummary(datasetKey: string): Promise<DatasetSummary
     personCount,
     dateRange,
     domainCounts,
+    genderCounts,
+    ageBuckets,
+    ageRefYear,
+    topCodes,
     longitudinal: {
       zeroEventPatients: personCount - singleEventPatients - multiEventPatients,
       singleEventPatients,

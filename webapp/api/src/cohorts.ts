@@ -92,14 +92,16 @@ export async function runCohort(criteria: CohortCriteria) {
 
   const where = clauses.length ? `WHERE ${clauses.join("\n  AND ")}` : "";
 
-  const sql = `
-    WITH ${entryCte},
+  const cohortCte = `WITH ${entryCte},
     cohort AS (
       SELECT p.person_id, p.gender_concept_id, ${ageExpr} AS age
       FROM ${schema}.person p
       JOIN entry en ON en.person_id = p.person_id
       ${where}
-    )
+    )`;
+
+  const sql = `
+    ${cohortCte}
     SELECT
       (SELECT COUNT(*) FROM cohort) AS total,
       gender_concept_id,
@@ -122,5 +124,34 @@ export async function runCohort(criteria: CohortCriteria) {
     .map((r) => ({ decade: Number(r.decade), n: Number(r.n) }))
     .sort((a, b) => a.decade - b.decade);
 
-  return { total, byGender, byDecade };
+  // Caracterización: top 10 códigos por dominio entre TODOS los eventos de los pacientes de la
+  // cohorte (no solo los criterios usados para definirla) — igual patrón que el dashboard de
+  // Datasets, para ver qué más tienen en común estos pacientes.
+  const topCodes: Record<string, { conceptId: number; conceptName: string; vocabularyId: string; conceptCode: string; count: number }[]> = {};
+  if (total > 0) {
+    for (const [domain, dt] of Object.entries(DOMAIN_TABLE)) {
+      const codeRows = await q<any>(
+        `${cohortCte}
+        SELECT e.${dt.conceptCol} AS concept_id, c.concept_name, c.vocabulary_id, c.concept_code, COUNT(*) AS n
+        FROM ${schema}.${dt.table} e
+        JOIN cohort ON cohort.person_id = e.person_id
+        JOIN vocab.concept c ON c.concept_id = e.${dt.conceptCol}
+        GROUP BY e.${dt.conceptCol}, c.concept_name, c.vocabulary_id, c.concept_code
+        ORDER BY n DESC
+        LIMIT 10`,
+        params
+      );
+      topCodes[domain] = codeRows.map((r) => ({
+        conceptId: Number(r.concept_id),
+        conceptName: r.concept_name,
+        vocabularyId: r.vocabulary_id,
+        conceptCode: r.concept_code,
+        count: Number(r.n),
+      }));
+    }
+  } else {
+    for (const domain of Object.keys(DOMAIN_TABLE)) topCodes[domain] = [];
+  }
+
+  return { total, byGender, byDecade, topCodes };
 }

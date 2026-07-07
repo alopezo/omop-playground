@@ -10,6 +10,13 @@ import { ExamplesRegistry } from './examples-registry.service';
 
 const JOURNAL_PALETTE = ['#2c3e50', '#7f8c8d', '#2980b9', '#c0392b', '#27ae60', '#8e44ad'];
 
+type PlotlyModule = typeof Plotly & { default?: typeof Plotly };
+
+async function loadPlotly(): Promise<typeof Plotly> {
+  const module = (await import('plotly.js-dist-min')) as PlotlyModule;
+  return module.default ?? module;
+}
+
 interface LongitudinalExampleData {
   dataset?: string;
   gender?: 'M' | 'F' | '';
@@ -293,7 +300,7 @@ export class LongitudinalComponent implements OnInit, OnDestroy {
 
   private async renderChart(result: LongitudinalResult): Promise<void> {
     this.chartRef.nativeElement.style.display = 'block';
-    const Plotly = await import('plotly.js-dist-min');
+    const PlotlyLib = await loadPlotly();
 
     const maxPct = Math.max(0, ...result.series.flatMap((s) => s.pct));
 
@@ -319,9 +326,8 @@ export class LongitudinalComponent implements OnInit, OnDestroy {
       xaxis: { showgrid: false, zeroline: false, linecolor: '#111827', linewidth: 1, ticks: 'outside', tickcolor: '#111827' },
       yaxis: {
         title: { text: 'Patients (%)' },
-        // Escala al máximo real de los datos (con margen) en vez de rangemode:'tozero' — con cohortes
-        // grandes las incidencias pueden ser fracciones de %, y el autorange de Plotly puede colapsar
-        // a un rango degenerado (ej. [0,1]) si no se lo guía explícitamente.
+        // Scale to the real data maximum with padding. Large cohorts can have fractional incidence
+        // values, and Plotly's autorange can otherwise collapse to an unhelpful range.
         range: [0, maxPct > 0 ? maxPct * 1.15 : 1],
         showgrid: true,
         gridcolor: '#e5e7eb',
@@ -333,6 +339,6 @@ export class LongitudinalComponent implements OnInit, OnDestroy {
       },
     };
 
-    Plotly.newPlot(this.chartRef.nativeElement, traces, layout, { displayModeBar: false, responsive: true });
+    PlotlyLib.newPlot(this.chartRef.nativeElement, traces, layout, { displayModeBar: false, responsive: true });
   }
 }

@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OHDSI Case Note: Celecoxib, Diclofenac, and GI Bleeding</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17212b;
+      --muted: #5b6773;
+      --line: #d9e1e8;
+      --panel: #f7f9fb;
+      --accent: #096b72;
+      --accent-soft: #dff4f2;
+      --warn: #8a4b00;
+      --warn-soft: #fff1d7;
+      --good: #286140;
+      --good-soft: #e5f4ea;
+      --bad: #963b3b;
+      --bad-soft: #f8e6e6;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #ffffff;
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+
+    main {
+      width: min(1120px, calc(100vw - 40px));
+      margin: 0 auto;
+      padding: 48px 0 56px;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      max-width: 920px;
+      font-size: clamp(2rem, 4vw, 4rem);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin: 44px 0 16px;
+      font-size: 1.55rem;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 0 0 14px;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    li + li {
+      margin-top: 8px;
+    }
+
+    .deck {
+      max-width: 860px;
+      margin: 0 0 28px;
+      color: var(--muted);
+      font-size: 1.12rem;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 24px 0 34px;
+    }
+
+    .tag {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 11px;
+      color: var(--muted);
+      background: #fff;
+      font-size: .88rem;
+    }
+
+    .summary-grid,
+    .source-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 18px;
+    }
+
+    .card strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 1.02rem;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .metric {
+      min-height: 154px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px;
+      background: var(--panel);
+    }
+
+    .metric.bad {
+      background: var(--bad-soft);
+      border-color: #edc7c7;
+    }
+
+    .metric.good {
+      background: var(--good-soft);
+      border-color: #bddfc8;
+    }
+
+    .metric .label {
+      color: var(--muted);
+      font-size: .86rem;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .metric .number {
+      margin: 12px 0 6px;
+      font-size: 2.35rem;
+      line-height: 1;
+      font-weight: 750;
+      letter-spacing: 0;
+    }
+
+    .diagram {
+      margin: 18px 0 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      padding: 18px;
+      overflow: auto;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: stretch;
+      gap: 10px;
+      min-width: 760px;
+    }
+
+    .flow.compact {
+      grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+      min-width: 900px;
+    }
+
+    .node {
+      display: flex;
+      min-height: 92px;
+      flex-direction: column;
+      justify-content: center;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 14px;
+    }
+
+    .node small {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: .84rem;
+    }
+
+    .arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 1.4rem;
+    }
+
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin: 18px 0;
+    }
+
+    .callout.warn {
+      border-left-color: var(--warn);
+      background: var(--warn-soft);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: .95rem;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 12px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 700;
+      background: var(--panel);
+    }
+
+    code {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 1px 5px;
+      background: var(--panel);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .9em;
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: .93rem;
+    }
+
+    footer {
+      margin-top: 42px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .92rem;
+    }
+
+    @media (max-width: 820px) {
+      main {
+        width: min(100vw - 28px, 1120px);
+        padding-top: 30px;
+      }
+
+      .summary-grid,
+      .source-grid,
+      .metric-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Celecoxib, Diclofenac, and GI Bleeding: Why the Simple OHDSI Analysis Can Mislead</h1>
+    <p class="deck">
+      A short case note for the OMOP playground: the OHDSI teaching example where an unadjusted analysis suggests
+      more gastrointestinal bleeding with celecoxib than diclofenac, even though clinical intuition often expects the
+      COX-2 selective drug to be safer for GI outcomes.
+    </p>
+
+    <div class="tag-row" aria-label="Topics">
+      <span class="tag">OMOP CDM</span>
+      <span class="tag">OHDSI</span>
+      <span class="tag">CohortMethod</span>
+      <span class="tag">HADES</span>
+      <span class="tag">Confounding</span>
+      <span class="tag">Eunomia</span>
+    </div>
+
+    <section aria-labelledby="takeaway-heading">
+      <h2 id="takeaway-heading">Core Takeaway</h2>
+      <div class="summary-grid">
+        <div class="card">
+          <strong>The naive result looks counterintuitive.</strong>
+          In the Book of OHDSI exercise, a simple unadjusted Cox model estimates an HR of <code>1.346</code>
+          for GI bleed in celecoxib new users versus diclofenac new users.
+        </div>
+        <div class="card">
+          <strong>The likely problem is comparability.</strong>
+          Celecoxib users may be systematically different at baseline. Physicians may preferentially prescribe
+          celecoxib to patients already believed to have higher GI risk.
+        </div>
+        <div class="card">
+          <strong>OHDSI treats this as a design problem.</strong>
+          HADES/CohortMethod forces explicit cohorts, time-at-risk, washout, prior outcome exclusion,
+          propensity scores, overlap checks, and covariate balance diagnostics.
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="case-heading">
+      <h2 id="case-heading">The Teaching Case</h2>
+      <p>
+        The Book of OHDSI frames the question as: what is the risk of gastrointestinal bleeding in new users of
+        celecoxib compared with new users of diclofenac? The exercise uses Eunomia cohorts for celecoxib, diclofenac,
+        and GI bleed, then asks what can go wrong with an unadjusted Cox proportional hazards model.
+      </p>
+
+      <div class="callout">
+        <p>
+          In plain terms, the case compares two groups of patients at the moment they start an NSAID. The target group
+          starts celecoxib, a COX-2 selective drug often chosen when clinicians are worried about gastrointestinal
+          safety. The comparator group starts diclofenac, a nonselective NSAID. The outcome is a subsequent GI bleeding
+          event during follow-up.
+        </p>
+        <p>
+          A simple analysis asks: after treatment starts, which group bleeds more often? That sounds straightforward,
+          but the prescription decision itself may already encode risk. If sicker or GI-riskier patients are channeled
+          toward celecoxib, the celecoxib group can look worse even if the drug is not truly causing the extra risk.
+        </p>
+      </div>
+
+      <div class="metric-grid">
+        <div class="metric bad">
+          <div class="label">Unadjusted Cox model</div>
+          <div class="number">HR 1.346</div>
+          <p>
+            95% CI: 1.101-1.657. Read naively, this suggests higher GI bleeding risk after celecoxib initiation.
+          </p>
+        </div>
+        <div class="metric good">
+          <div class="label">After PS stratification</div>
+          <div class="number">Closer to null</div>
+          <p>
+            The Book's suggested answer explains that adjustment reduces bias from baseline differences between
+            target and comparator patients.
+          </p>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <strong>Interpretation trap:</strong>
+        the unadjusted estimate is not just "a rough answer." It is a different question: what happened among people
+        who were actually prescribed celecoxib versus diclofenac, without making those groups comparable first.
+      </div>
+    </section>
+
+    <section aria-labelledby="bias-heading">
+      <h2 id="bias-heading">Why It Can Flip the Story</h2>
+      <div class="diagram" role="img" aria-label="Confounding by indication diagram">
+        <div class="flow">
+          <div class="node">
+            <strong>Baseline GI risk</strong>
+            <small>Prior ulcers, age, comedications, frailty, prior bleeding history.</small>
+          </div>
+          <div class="arrow">-></div>
+          <div class="node">
+            <strong>Treatment choice</strong>
+            <small>Clinician chooses celecoxib for patients perceived as GI-riskier.</small>
+          </div>
+          <div class="arrow">-></div>
+          <div class="node">
+            <strong>Observed GI bleed</strong>
+            <small>The event reflects both drug effect and pre-existing risk.</small>
+          </div>
+        </div>
+      </div>
+
+      <p>
+        This is a classic channeling or confounding-by-indication pattern. The drug is not assigned randomly.
+        Patients who receive celecoxib can be different from patients who receive diclofenac before the first pill is
+        taken. If those baseline differences also predict bleeding, an unadjusted comparison can attribute the
+        patients' prior risk to the drug.
+      </p>
+    </section>
+
+    <section aria-labelledby="real-data-heading">
+      <h2 id="real-data-heading">Invented Example or Real-World Data?</h2>
+      <p>
+        It is both grounded in a real research problem and packaged as a synthetic teaching example. The clinical
+        question is not arbitrary: coxibs versus nonselective NSAIDs for GI bleeding-related hospitalization is a
+        well-studied comparative safety topic, and the CohortMethod vignette describes it that way.
+      </p>
+      <p>
+        The specific Book of OHDSI exercise, however, uses Eunomia. Eunomia is an OHDSI sample dataset manager used
+        for testing and demonstrations, including exercises in the Book of OHDSI. In forum discussions about building
+        the Eunomia demo data, OHDSI developers explicitly describe requirements such as being able to run the
+        diclofenac-celecoxib-GI bleed CohortMethod example, and discuss starting from simulated data such as Synthea.
+      </p>
+      <div class="callout warn">
+        <strong>Bottom line:</strong>
+        do not read the Book's <code>HR 1.346</code> as a published clinical finding about real patients. Read it as a
+        deliberately useful teaching result from sample/simulated data that reproduces a real methodological problem:
+        an observational comparison can point the wrong way when treatment groups are not exchangeable.
+      </div>
+    </section>
+
+    <section aria-labelledby="ohdsi-heading">
+      <h2 id="ohdsi-heading">How OHDSI Wants You to Handle It</h2>
+      <div class="diagram" role="img" aria-label="OHDSI causal study workflow">
+        <div class="flow compact">
+          <div class="node">
+            <strong>Define cohorts</strong>
+            <small>Target, comparator, outcome; concept sets; index date.</small>
+          </div>
+          <div class="arrow">-></div>
+          <div class="node">
+            <strong>Define study population</strong>
+            <small>New-user design, washout, prior outcome exclusion, time-at-risk.</small>
+          </div>
+          <div class="arrow">-></div>
+          <div class="node">
+            <strong>Adjust for baseline</strong>
+            <small>Large-scale propensity scores, matching, stratification, or weighting.</small>
+          </div>
+          <div class="arrow">-></div>
+          <div class="node">
+            <strong>Diagnose design</strong>
+            <small>Preference-score overlap, covariate balance, power, calibration.</small>
+          </div>
+        </div>
+      </div>
+
+      <p>
+        The important OHDSI message is not "never write SQL." It is that direct SQL or a simple model gives no guardrails
+        for causal design. The Book explicitly warns that direct querying carries more risk of mistakes because the
+        OHDSI tools guide users toward appropriate analyses.
+      </p>
+
+      <p>
+        HADES, formerly the OHDSI Methods Library, packages those guardrails as reusable R components. CohortMethod,
+        in particular, is built for new-user cohort studies against OMOP CDM data and includes large-scale propensity
+        score adjustment plus diagnostics.
+      </p>
+    </section>
+
+    <section aria-labelledby="intuition-heading">
+      <h2 id="intuition-heading">Why the Naive Result Feels Clinically Odd</h2>
+      <p>
+        Celecoxib is a selective COX-2 inhibitor. The broad clinical rationale for COX-2 selectivity is to reduce some
+        GI toxicity associated with nonselective NSAIDs, although celecoxib can still cause serious GI bleeding and
+        patient-level cardiovascular, renal, and medication-interaction risks still matter.
+      </p>
+      <p>
+        That is why "celecoxib causes more GI bleeding than diclofenac" should trigger suspicion. It may be true in a
+        particular population or design, but it should not be accepted from a simple unadjusted observational contrast.
+      </p>
+    </section>
+
+    <section aria-labelledby="evidence-heading">
+      <h2 id="evidence-heading">Source Trail</h2>
+      <div class="source-grid">
+        <div class="card">
+          <h3>Book of OHDSI: SQL and R</h3>
+          <p>
+            Direct database queries are useful, but the Book warns they carry higher mistake risk because they do not
+            guide users toward appropriate analyses.
+          </p>
+          <a href="https://ohdsi.github.io/TheBookOfOhdsi/SqlAndR.html">Read chapter 9</a>
+        </div>
+        <div class="card">
+          <h3>Book of OHDSI: Population-Level Estimation</h3>
+          <p>
+            The chapter describes new-user cohort design, propensity scores, preference-score overlap, and covariate
+            balance diagnostics.
+          </p>
+          <a href="https://ohdsi.github.io/TheBookOfOhdsi/PopulationLevelEstimation.html">Read chapter 12</a>
+        </div>
+        <div class="card">
+          <h3>Book of OHDSI: Suggested Answers</h3>
+          <p>
+            The celecoxib versus diclofenac GI bleed exercise reports the unadjusted HR and explains why lack of
+            exchangeability can bias the estimate.
+          </p>
+          <a href="https://ohdsi.github.io/TheBookOfOhdsi/SuggestedAnswers.html">Read appendix E.8</a>
+        </div>
+        <div class="card">
+          <h3>CohortMethod Vignette</h3>
+          <p>
+            The current vignette uses the same family of example: coxibs versus nonselective NSAIDs for GI
+            bleeding-related hospitalization.
+          </p>
+          <a href="https://ohdsi.github.io/CohortMethod/articles/SingleStudies.html">Read the vignette</a>
+        </div>
+        <div class="card">
+          <h3>OHDSI Forums: Eunomia</h3>
+          <p>
+            Martijn Schuemie lists the diclofenac-celecoxib-GI bleed study as a desired CohortMethod example for
+            Eunomia demonstrations; the thread discusses simulated data as the basis for a standard demo CDM.
+          </p>
+          <a href="https://forums.ohdsi.org/t/standard-cdm-database-for-testing-demonstrating/6031">Read the forum thread</a>
+        </div>
+        <div class="card">
+          <h3>HADES</h3>
+          <p>
+            HADES is the OHDSI R package suite for population characterization, causal effect estimation, prediction,
+            diagnostics, and reproducible large-scale analytics.
+          </p>
+          <a href="https://ohdsi.github.io/Hades/">Read the HADES overview</a>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Question</th>
+            <th>Naive answer</th>
+            <th>OHDSI-style answer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Can I count GI bleeds after celecoxib and diclofenac?</td>
+            <td>Yes, and it is useful for exploration.</td>
+            <td>Yes, but it is characterization, not a reliable causal estimate.</td>
+          </tr>
+          <tr>
+            <td>Can I fit a Cox model without adjustment?</td>
+            <td>Technically yes.</td>
+            <td>Only as a diagnostic or teaching baseline; it is vulnerable to confounding.</td>
+          </tr>
+          <tr>
+            <td>What should I check before believing the estimate?</td>
+            <td>Events and confidence interval.</td>
+            <td>Target/comparator definitions, washout, prior outcome exclusion, time-at-risk, PS overlap,
+              covariate balance, sensitivity analyses, and calibration.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="playground-heading">
+      <h2 id="playground-heading">Practical Use in This Playground</h2>
+      <div class="callout">
+        <p>
+          Use SQL-first exploration to understand the OMOP tables and inspect counts. Then treat any effect estimate
+          as provisional until it has gone through a CohortMethod/HADES-like design and diagnostics workflow.
+        </p>
+      </div>
+      <ul>
+        <li>Start with cohort counts and event counts to see whether the data are shaped as expected.</li>
+        <li>Reproduce the unadjusted estimate as a deliberate "bad baseline."</li>
+        <li>Run propensity-score adjustment and inspect overlap and balance before interpreting the hazard ratio.</li>
+        <li>Document every design choice: concept sets, washout, index date, censoring, time-at-risk, and exclusions.</li>
+      </ul>
+    </section>
+
+    <footer>
+      Prepared for the local OMOP playground. Sources accessed on 2026-07-01. This note is educational and is not
+      medical advice.
+    </footer>
+  </main>
+</body>
+</html>

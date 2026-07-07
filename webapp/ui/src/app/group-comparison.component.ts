@@ -6,9 +6,16 @@ import { ApiService, GcCriterion, GroupComparisonResult } from './api.service';
 import { AppState } from './app-state.service';
 import { RelativeRiskResult, relativeRisk } from './stats';
 
-// Paleta y tipografía discretas, estilo figura de journal (ej. Nature/JAMA): sans-serif,
-// ejes finos en negro, sin grid vertical, valores impresos sobre cada barra.
+// Restrained journal-style figure palette and typography: sans-serif, thin black axes,
+// no vertical grid, and values printed above each bar.
 const JOURNAL_PALETTE = ['#2c3e50', '#7f8c8d', '#2980b9', '#c0392b', '#27ae60', '#8e44ad'];
+
+type PlotlyModule = typeof Plotly & { default?: typeof Plotly };
+
+async function loadPlotly(): Promise<typeof Plotly> {
+  const module = (await import('plotly.js-dist-min')) as PlotlyModule;
+  return module.default ?? module;
+}
 
 @Component({
   selector: 'app-group-comparison',
@@ -279,12 +286,10 @@ export class GroupComparisonComponent {
   }
 
   private async renderChart(result: GroupComparisonResult): Promise<void> {
-    // Se fuerza el display acá mismo, de forma síncrona e imperativa — no alcanza con el binding
-    // [style.display] del template porque Angular lo aplica async vía change detection, y si
-    // 'plotly.js-dist-min' ya está en caché el import de abajo resuelve casi instantáneo: a veces
-    // gana la carrera y Plotly mide el contenedor todavía oculto (0×0), quedando mal dimensionado.
+    // Force display synchronously here because Angular applies the template binding during change
+    // detection. If Plotly is cached, the import can resolve before the container is visible.
     this.chartRef.nativeElement.style.display = 'block';
-    const Plotly = await import('plotly.js-dist-min');
+    const PlotlyLib = await loadPlotly();
     const groupNames = result.groups.map((g) => g.name);
     const maxPct = Math.max(0, ...result.groups.flatMap((g) => g.outcomeCounts.map((oc) => oc.pct)));
 
@@ -325,6 +330,6 @@ export class GroupComparisonComponent {
       },
     };
 
-    Plotly.newPlot(this.chartRef.nativeElement, traces, layout, { displayModeBar: false, responsive: true });
+    PlotlyLib.newPlot(this.chartRef.nativeElement, traces, layout, { displayModeBar: false, responsive: true });
   }
 }

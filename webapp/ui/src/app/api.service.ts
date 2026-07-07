@@ -9,10 +9,27 @@ export interface Dataset {
   persons: number;
 }
 
+export interface TopCode {
+  conceptId: number;
+  conceptName: string;
+  vocabularyId: string;
+  conceptCode: string;
+  count: number;
+}
+
+export interface GenderCount {
+  gender: string;
+  n: number;
+}
+
 export interface DatasetSummary {
   personCount: number;
   dateRange: { minDate: string | null; maxDate: string | null };
   domainCounts: Record<string, number>;
+  genderCounts: GenderCount[];
+  ageBuckets: { decade: number; n: number }[];
+  ageRefYear: number;
+  topCodes: Record<string, TopCode[]>;
   longitudinal: {
     zeroEventPatients: number;
     singleEventPatients: number;
@@ -128,6 +145,14 @@ export class ApiService {
   treatmentEffect(req: TreatmentEffectReq): Observable<GroupComparisonResult> {
     return this.http.post<GroupComparisonResult>('/api/report/treatment-effect', req);
   }
+
+  prepareHadesCohorts(): Observable<HadesPrepareResult> {
+    return this.http.post<HadesPrepareResult>('/api/hades/prepare-cohorts', {});
+  }
+
+  getHadesResult(): Observable<HadesResultResponse> {
+    return this.http.get<HadesResultResponse>('/api/hades/result');
+  }
 }
 
 export interface GcCriterion {
@@ -166,6 +191,30 @@ export interface TreatmentEffectDesign {
   excludePriorOutcome?: boolean;
 }
 
+export interface HadesPrepareResult {
+  cohorts: { cohortDefinitionId: number; name: string; count: number }[];
+}
+
+export interface HadesResult {
+  targetId: number;
+  comparatorId: number;
+  outcomeId: number;
+  cdmSchema: string;
+  resultsSchema: string;
+  studyPopulationCount: number;
+  matchedCount: number;
+  psAuc: number;
+  hazardRatio: number;
+  ci95Low: number;
+  ci95High: number;
+}
+
+export interface HadesResultResponse {
+  available: boolean;
+  result?: HadesResult;
+  path: string;
+}
+
 export interface GroupComparisonResult {
   basePatientCount: number;
   outcomes: string[];
@@ -189,8 +238,9 @@ export interface CohortCriteria {
 
 export interface CohortResult {
   total: number;
-  byGender: { gender: string; n: number }[];
+  byGender: GenderCount[];
   byDecade: { decade: number; n: number }[];
+  topCodes: Record<string, TopCode[]>;
 }
 
 export type Granularity = 'year' | 'month' | 'day';

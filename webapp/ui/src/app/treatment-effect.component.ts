@@ -2,12 +2,19 @@ import { Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core'
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import type * as Plotly from 'plotly.js-dist-min';
-import { ApiService, ConceptSetSummary, GcCriterion, GroupComparisonResult, TreatmentEffectDesign } from './api.service';
+import { ApiService, ConceptSetSummary, GcCriterion, GroupComparisonResult, HadesPrepareResult, HadesResult, TreatmentEffectDesign } from './api.service';
 import { AppState } from './app-state.service';
 import { ExamplesRegistry } from './examples-registry.service';
 import { RelativeRiskResult, relativeRisk } from './stats';
 
 const JOURNAL_PALETTE = ['#2c3e50', '#7f8c8d', '#2980b9', '#c0392b', '#27ae60', '#8e44ad'];
+
+type PlotlyModule = typeof Plotly & { default?: typeof Plotly };
+
+async function loadPlotly(): Promise<typeof Plotly> {
+  const module = (await import('plotly.js-dist-min')) as PlotlyModule;
+  return module.default ?? module;
+}
 
 interface TreatmentEffectExampleData {
   dataset?: string;
@@ -18,6 +25,7 @@ interface TreatmentEffectExampleData {
   includeOthers?: boolean;
   design?: TreatmentEffectDesign;
   ensuredConceptSets?: ConceptSetSummary[];
+  hadesEligible?: boolean;
 }
 
 @Component({
@@ -135,6 +143,55 @@ interface TreatmentEffectExampleData {
       </table>
       <p class="gc-tablefoot">RR &lt; 1 favors {{ result!.groups[0].name }}; RR &gt; 1 favors {{ result!.groups[1].name }}. CI = confidence interval.</p>
     </div>
+
+    <div class="gc-result" *ngIf="result && hadesResult && hadesEligible">
+      <p class="gc-tablecaption"><strong>Table 3.</strong> Relative risk after adjusted analysis of {{ result.groups[0].name }} vs. {{ result.groups[1].name }}.</p>
+      <p class="hint">Unlike Tables 1–2, which this app computes live from the raw cohort counts, Table 3 comes from an actual run of the OHDSI <strong>HADES CohortMethod</strong> R package: it matched {{ hadesResult.studyPopulationCount | number }} eligible patients on propensity score down to {{ hadesResult.matchedCount | number }}, and estimated the hazard ratio below. That run happens outside this app (<code>Rscript hades/run_cohortmethod.R</code>) and its result is simply read from disk here.</p>
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th>Outcome</th>
+            <th class="num">Adjusted RR (95% CI)</th>
+            <th class="num">Matched patients</th>
+            <th class="num">PS AUC</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{{ result.outcomes.join(', ') }}</td>
+            <td class="num">{{ hadesResult.hazardRatio | number:'1.2-2' }} ({{ hadesResult.ci95Low | number:'1.2-2' }}–{{ hadesResult.ci95High | number:'1.2-2' }})</td>
+            <td class="num">{{ hadesResult.matchedCount | number }}</td>
+            <td class="num">{{ hadesResult.psAuc | number:'1.3-3' }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="gc-tablefoot">Adjusted estimate from CohortMethod propensity score matching (target/comparator/outcome cohort IDs {{ hadesResult.targetId }}/{{ hadesResult.comparatorId }}/{{ hadesResult.outcomeId }} in schema {{ hadesResult.resultsSchema }}). CohortMethod reports a hazard ratio; shown here as the adjusted relative effect for the demo comparison.</p>
+    </div>
+
+    <div class="panel hades-panel" *ngIf="showHadesPanel && result && newUserDesign">
+      <h2>HADES adjusted analysis</h2>
+      <p class="hint">CohortMethod propensity score matching on cohorts prepared from this demo design.</p>
+      <div class="actions">
+        <button (click)="prepareHades()" [disabled]="hadesPreparing">{{ hadesPreparing ? 'preparing…' : 'Prepare HADES cohorts' }}</button>
+        <button (click)="refreshHadesResult()" [disabled]="hadesLoading">{{ hadesLoading ? 'checking…' : 'Refresh result' }}</button>
+      </div>
+      <p class="savemsg" *ngIf="hadesPrepareMsg">{{ hadesPrepareMsg }}</p>
+
+      <ng-container *ngIf="hadesResult; else noHadesResult">
+        <table class="matrix hades-table">
+          <tbody>
+            <tr><th>Hazard ratio</th><td class="num">{{ hadesResult.hazardRatio | number:'1.3-3' }}</td></tr>
+            <tr><th>95% CI</th><td class="num">{{ hadesResult.ci95Low | number:'1.3-3' }}–{{ hadesResult.ci95High | number:'1.3-3' }}</td></tr>
+            <tr><th>Matched patients</th><td class="num">{{ hadesResult.matchedCount | number }}</td></tr>
+            <tr><th>PS AUC</th><td class="num">{{ hadesResult.psAuc | number:'1.3-3' }}</td></tr>
+          </tbody>
+        </table>
+      </ng-container>
+      <ng-template #noHadesResult>
+        <p class="hint">No HADES result found yet. After preparing cohorts, run:</p>
+        <code class="cmd">docker compose --profile hades run --rm hades Rscript hades/run_cohortmethod.R</code>
+      </ng-template>
+    </div>
   `,
 })
 export class TreatmentEffectComponent implements OnInit {
@@ -165,6 +222,13 @@ export class TreatmentEffectComponent implements OnInit {
   chartCaption?: string;
   relativeRisks?: RelativeRiskResult[];
   loading = false;
+  hadesResult?: HadesResult;
+  hadesEligible = false;
+  hadesLoading = false;
+  hadesPreparing = false;
+  hadesPrepareMsg = '';
+  // Manual "Prepare/Refresh HADES cohorts" panel hidden for now — keep the code for later, only Table 3 shows.
+  showHadesPanel = false;
 
   baseCount?: number;
   baseCountLoading = false;
@@ -194,6 +258,13 @@ export class TreatmentEffectComponent implements OnInit {
     this.treatments = data.treatmentNames.map(toCriterion).filter((c): c is GcCriterion => !!c);
     this.outcomes = data.outcomeNames.map(toCriterion).filter((c): c is GcCriterion => !!c);
     this.onBaseCriteriaChange();
+
+    // Only the example that matches the hardcoded HADES demo cohorts (celecoxib/diclofenac/
+    // GI-bleed) is allowed to surface whatever result currently sits on disk — otherwise it's
+    // a stale/mismatched number from a different scenario.
+    this.hadesEligible = !!data.hadesEligible;
+    if (this.hadesEligible) this.refreshHadesResult();
+    else this.hadesResult = undefined;
   }
 
   private applyDesign(design: TreatmentEffectDesign | undefined): void {
@@ -237,6 +308,8 @@ export class TreatmentEffectComponent implements OnInit {
     this.result = undefined;
     this.chartCaption = undefined;
     this.relativeRisks = undefined;
+    this.hadesEligible = false;
+    this.hadesResult = undefined;
     if (this.baseInclusion.length && this.treatments.length && this.outcomes.length) this.run();
   }
 
@@ -276,6 +349,36 @@ export class TreatmentEffectComponent implements OnInit {
   removeOutcome(i: number) {
     this.outcomes.splice(i, 1);
     this.onCriteriaChange();
+  }
+
+  prepareHades(): void {
+    this.hadesPreparing = true;
+    this.hadesPrepareMsg = '';
+    this.api.prepareHadesCohorts().subscribe({
+      next: (r: HadesPrepareResult) => {
+        this.hadesPreparing = false;
+        this.hadesPrepareMsg = r.cohorts.map((c) => `${c.cohortDefinitionId}: ${c.count.toLocaleString()}`).join(' · ');
+        this.refreshHadesResult();
+      },
+      error: (e) => {
+        this.hadesPreparing = false;
+        this.hadesPrepareMsg = 'error: ' + (e?.error?.error ?? e.message);
+      },
+    });
+  }
+
+  refreshHadesResult(): void {
+    this.hadesLoading = true;
+    this.api.getHadesResult().subscribe({
+      next: (r) => {
+        this.hadesResult = r.available ? r.result : undefined;
+        this.hadesLoading = false;
+      },
+      error: () => {
+        this.hadesResult = undefined;
+        this.hadesLoading = false;
+      },
+    });
   }
 
   run() {
@@ -338,7 +441,7 @@ export class TreatmentEffectComponent implements OnInit {
 
   private async renderChart(result: GroupComparisonResult): Promise<void> {
     this.chartRef.nativeElement.style.display = 'block';
-    const Plotly = await import('plotly.js-dist-min');
+    const PlotlyLib = await loadPlotly();
     const groupNames = result.groups.map((g) => g.name);
     const maxPct = Math.max(0, ...result.groups.flatMap((g) => g.outcomeCounts.map((oc) => oc.pct)));
 
@@ -379,6 +482,6 @@ export class TreatmentEffectComponent implements OnInit {
       },
     };
 
-    Plotly.newPlot(this.chartRef.nativeElement, traces, layout, { displayModeBar: false, responsive: true });
+    PlotlyLib.newPlot(this.chartRef.nativeElement, traces, layout, { displayModeBar: false, responsive: true });
   }
 }

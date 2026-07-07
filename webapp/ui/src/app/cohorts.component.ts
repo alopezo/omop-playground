@@ -3,10 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService, EventCriterion, CohortResult } from './api.service';
 import { AppState } from './app-state.service';
+import { GenderPieComponent } from './gender-pie.component';
+import { TopCodesGridComponent } from './top-codes-grid.component';
 
 @Component({
   selector: 'app-cohorts',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, GenderPieComponent, TopCodesGridComponent],
   template: `
     <h1>Cohorts</h1>
     <p class="sub">Define a cohort by demographics and event criteria, and see its patient count and demographic breakdown.</p>
@@ -77,8 +79,7 @@ import { AppState } from './app-state.service';
         <div class="total">{{ cohResult.total | number }} <span>patients</span></div>
         <div class="breakdowns">
           <div class="bd">
-            <h4>By gender</h4>
-            <div *ngFor="let g of cohResult.byGender" class="grow"><span class="lbl">{{ g.gender }}</span><span class="num">{{ g.n | number }}</span></div>
+            <app-gender-pie [counts]="cohResult.byGender"></app-gender-pie>
           </div>
           <div class="bd">
             <h4>By age at index (decade)</h4>
@@ -89,6 +90,8 @@ import { AppState } from './app-state.service';
             </div>
           </div>
         </div>
+
+        <app-top-codes-grid [topCodes]="cohResult.topCodes"></app-top-codes-grid>
       </div>
     </div>
   `,

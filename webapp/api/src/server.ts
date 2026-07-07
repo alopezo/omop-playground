@@ -6,6 +6,7 @@ import { runCohort } from "./cohorts.js";
 import { runGroupComparison } from "./report.js";
 import { runTreatmentEffect } from "./treatment-effect.js";
 import { runLongitudinal, datasetDateRange, datasetSummary } from "./longitudinal.js";
+import { getHadesResult, prepareGibleedHadesCohorts } from "./hades.js";
 import * as webapi from "./webapi.js";
 
 const app = express();
@@ -41,9 +42,14 @@ app.get("/api/datasets", async (_req, res) => {
 // q = texto (nombre o código), opcional: domain, vocabulary, standardOnly.
 //
 // Multi-prefix (como Snowstorm/SNOMED): cada palabra escrita debe ser PREFIJO de alguna palabra
-// del nombre del concepto, en cualquier orden — "detected sars" o "diabet typ 2" encuentran
+// del texto, en cualquier orden — "detected sars" o "diabet typ 2" encuentran
 // "SARS-CoV-2 detected" / "Diabetes mellitus type 2" igual que un substring exacto en orden.
-// Requiere el índice GIN de config/search_indices.sql (si no, hace seq scan sobre ~3.8M filas).
+// También matchea contra CONCEPT_SYNONYM (como Snowstorm con sus description/synonym), pero
+// siempre se muestra el concept_name del concepto "dueño" del sinónimo, nunca el texto del
+// sinónimo. Se ordena por longitud del texto que matcheó (nombre o sinónimo) más corto primero,
+// como hace Snowstorm: un match corto y directo es mejor resultado que uno largo que solo
+// contiene el término buscado.
+// Requiere los índices GIN de config/search_indices.sql (si no, hace seq scan sobre millones de filas).
 app.get("/api/concepts", async (req, res) => {
   try {
     const term = String(req.query.q ?? "").trim();
@@ -61,15 +67,29 @@ app.get("/api/concepts", async (req, res) => {
       .join(" & ");
 
     const rows = await q(
-      `SELECT concept_id, concept_name, concept_code, domain_id, vocabulary_id,
-              concept_class_id, standard_concept, invalid_reason
-       FROM vocab.concept
-       WHERE invalid_reason IS NULL
-         AND (to_tsvector('simple', concept_name) @@ to_tsquery('simple', $1) OR concept_code = $5)
-         AND ($2::text IS NULL OR domain_id = $2)
-         AND ($3::text IS NULL OR vocabulary_id = $3)
-         AND ($4 = false OR standard_concept = 'S')
-       ORDER BY (concept_code = $5) DESC, (standard_concept = 'S') DESC, length(concept_name), concept_name
+      `WITH matches AS (
+         SELECT concept_id, length(concept_name) AS match_len
+         FROM vocab.concept
+         WHERE to_tsvector('simple', concept_name) @@ to_tsquery('simple', $1)
+         UNION ALL
+         SELECT concept_id, length(concept_synonym_name) AS match_len
+         FROM vocab.concept_synonym
+         WHERE to_tsvector('simple', concept_synonym_name) @@ to_tsquery('simple', $1)
+         UNION ALL
+         SELECT concept_id, 0 AS match_len FROM vocab.concept WHERE concept_code = $5
+       ),
+       best AS (
+         SELECT concept_id, MIN(match_len) AS match_len FROM matches GROUP BY concept_id
+       )
+       SELECT c.concept_id, c.concept_name, c.concept_code, c.domain_id, c.vocabulary_id,
+              c.concept_class_id, c.standard_concept, c.invalid_reason
+       FROM vocab.concept c
+       JOIN best b ON b.concept_id = c.concept_id
+       WHERE c.invalid_reason IS NULL
+         AND ($2::text IS NULL OR c.domain_id = $2)
+         AND ($3::text IS NULL OR c.vocabulary_id = $3)
+         AND ($4 = false OR c.standard_concept = 'S')
+       ORDER BY (c.concept_code = $5) DESC, (c.standard_concept = 'S') DESC, b.match_len, c.concept_name
        LIMIT ${limit}`,
       [tsQuery, domain, vocabulary, standardOnly, term]
     );
@@ -211,6 +231,23 @@ app.post("/api/report/group-comparison", async (req, res) => {
 app.post("/api/report/treatment-effect", async (req, res) => {
   try {
     res.json(await runTreatmentEffect(req.body));
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Prepare deterministic OHDSI-style cohort rows for the HADES/CohortMethod demo.
+app.post("/api/hades/prepare-cohorts", async (_req, res) => {
+  try {
+    res.json(await prepareGibleedHadesCohorts());
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get("/api/hades/result", async (_req, res) => {
+  try {
+    res.json(await getHadesResult());
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
