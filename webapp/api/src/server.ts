@@ -24,13 +24,20 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 
-// Datasets = schemas CDM, con conteo de personas (real).
+// Datasets = schemas CDM, con conteo de personas (real). Solo se devuelven los
+// que existen de verdad en esta instalación: si el schema (o su tabla person)
+// no está, se omite ese dataset en vez de romper toda la lista. Así la app se
+// adapta a instalaciones con distintos datasets cargados.
 app.get("/api/datasets", async (_req, res) => {
   try {
     const out = [];
     for (const [key, ds] of Object.entries(DATASETS)) {
-      const rows = await q<{ n: string }>(`SELECT COUNT(*)::text AS n FROM ${ds.cdmSchema}.person`);
-      out.push({ key, label: ds.label, cdmSchema: ds.cdmSchema, persons: Number(rows[0].n) });
+      try {
+        const rows = await q<{ n: string }>(`SELECT COUNT(*)::text AS n FROM ${ds.cdmSchema}.person`);
+        out.push({ key, label: ds.label, cdmSchema: ds.cdmSchema, persons: Number(rows[0].n) });
+      } catch {
+        // schema ausente o sin tabla person en esta instalación → no está disponible
+      }
     }
     res.json(out);
   } catch (e: any) {

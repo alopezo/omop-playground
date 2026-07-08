@@ -20,6 +20,9 @@ import { AppState } from './app-state.service';
         <p>{{ ex.description }}</p>
       </li>
     </ul>
+    <p class="hint" *ngIf="!examples.length">
+      No examples available for the datasets loaded in this installation.
+    </p>
     <p class="hint" *ngIf="loading">Preparing example…</p>
     <p class="hint err" *ngIf="error">{{ error }}</p>
   `,
@@ -30,9 +33,17 @@ export class ExamplesPageComponent {
   private api = inject(ApiService);
   private state = inject(AppState);
 
-  examples = EXAMPLES;
   loading = false;
   error = '';
+
+  // Solo se muestran los ejemplos cuyo dataset requerido está disponible en esta
+  // instalación (state.datasets viene de /api/datasets, que refleja los schemas
+  // realmente cargados). Un ejemplo sin dataset declarado se muestra siempre.
+  get examples() {
+    return EXAMPLES.filter(
+      (ex) => !ex.data.dataset || this.state.datasets.some((d) => d.key === ex.data.dataset),
+    );
+  }
 
   open(ex: (typeof EXAMPLES)[number]): void {
     if (this.loading) return;

@@ -1,10 +1,23 @@
-import { Component, ElementRef, ViewChild, inject } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import type * as Plotly from 'plotly.js-dist-min';
-import { ApiService, GcCriterion, GroupComparisonResult } from './api.service';
+import { ApiService, ConceptSetSummary, GcCriterion, GroupComparisonResult } from './api.service';
 import { AppState } from './app-state.service';
+import { ExamplesRegistry } from './examples-registry.service';
 import { RelativeRiskResult, relativeRisk } from './stats';
+
+// Payload que la página de Examples deja para este módulo. Las listas se resuelven por
+// NOMBRE de concept set (igual que Treatment Effect): cada nombre debe existir en data.conceptSets.
+interface GroupComparisonExampleData {
+  dataset?: string;
+  gender?: 'M' | 'F' | '';
+  baseInclusionNames?: string[];
+  groupNames?: string[];
+  outcomeNames?: string[];
+  includeOthers?: boolean;
+  ensuredConceptSets?: ConceptSetSummary[];
+}
 
 // Restrained journal-style figure palette and typography: sans-serif, thin black axes,
 // no vertical grid, and values printed above each bar.
@@ -126,8 +139,9 @@ async function loadPlotly(): Promise<typeof Plotly> {
     </div>
   `,
 })
-export class GroupComparisonComponent {
+export class GroupComparisonComponent implements OnInit {
   private api = inject(ApiService);
+  private examplesRegistry = inject(ExamplesRegistry);
   state = inject(AppState);
   domains = ['Condition', 'Drug', 'Procedure', 'Measurement', 'Observation'];
 
@@ -154,6 +168,31 @@ export class GroupComparisonComponent {
   private baseCountReqId = 0;
 
   private setName(id?: number) { return this.state.savedSets.find((s) => s.id === id)?.name; }
+
+  ngOnInit(): void {
+    const pending = this.examplesRegistry.consumePending('group-comparison');
+    if (pending) this.applyExample(pending);
+  }
+
+  // Aplica un ejemplo: fija dataset/género y resuelve base/grupos/outcomes por nombre de concept set
+  // (ensuredConceptSets primero, luego los ya guardados). Al final dispara el reporte vía onBaseCriteriaChange.
+  private applyExample(data: GroupComparisonExampleData): void {
+    if (data.dataset) this.state.selectedDataset = data.dataset;
+    this.gender = data.gender ?? '';
+    this.includeOthers = data.includeOthers ?? false;
+    const sets = data.ensuredConceptSets?.length ? data.ensuredConceptSets : this.state.savedSets;
+    const findSet = (name: string) => sets.find((s) => s.name === name) ?? this.state.savedSets.find((s) => s.name === name);
+    const toCriterion = (name: string): GcCriterion | undefined => {
+      const set = findSet(name);
+      if (!set) return undefined;
+      return { name: set.name, domain: set.domain ?? 'Condition', savedConceptSetId: set.id, conceptSetName: set.name };
+    };
+
+    this.baseInclusion = (data.baseInclusionNames ?? []).map(toCriterion).filter((c): c is GcCriterion => !!c);
+    this.groups = (data.groupNames ?? []).map(toCriterion).filter((c): c is GcCriterion => !!c);
+    this.outcomes = (data.outcomeNames ?? []).map(toCriterion).filter((c): c is GcCriterion => !!c);
+    this.onBaseCriteriaChange();
+  }
 
   // Cuenta cuántos pacientes matchean solo los criterios de la cohorte base (género + requirements),
   // independiente de correr el reporte completo — se dispara al tocar esos criterios.

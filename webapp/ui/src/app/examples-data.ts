@@ -145,4 +145,41 @@ export const EXAMPLES: Example[] = [
       ],
     },
   },
+  {
+    module: 'group-comparison',
+    moduleLabel: 'Group Comparison',
+    title: 'Antibiotic choice in acute bacterial sinusitis',
+    description:
+      'Among patients with acute bacterial sinusitis, compare later chronic sinusitis between those treated with amoxicillin (± clavulanate) vs penicillin V. Timeless prevalence comparison — groups are not mutually exclusive and no ordering between antibiotic and outcome is enforced (contrast with Treatment Effect).',
+    data: {
+      dataset: 'cdm',
+      gender: '',
+      baseInclusionNames: ['Acute bacterial sinusitis'],
+      groupNames: ['Amoxicillin (± clavulanate)', 'Penicillin V'],
+      outcomeNames: ['Chronic sinusitis'],
+      includeOthers: false,
+      conceptSets: [
+        {
+          name: 'Acute bacterial sinusitis',
+          domain: 'Condition',
+          items: [{ conceptId: 4294548, isExcluded: false, includeDescendants: true, includeMapped: false }],
+        },
+        {
+          name: 'Amoxicillin (± clavulanate)',
+          domain: 'Drug',
+          items: [{ conceptId: 1713332, isExcluded: false, includeDescendants: true, includeMapped: true }],
+        },
+        {
+          name: 'Penicillin V',
+          domain: 'Drug',
+          items: [{ conceptId: 1729720, isExcluded: false, includeDescendants: true, includeMapped: true }],
+        },
+        {
+          name: 'Chronic sinusitis',
+          domain: 'Condition',
+          items: [{ conceptId: 257012, isExcluded: false, includeDescendants: true, includeMapped: false }],
+        },
+      ],
+    },
+  },
 ];
