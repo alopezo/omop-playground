@@ -22,6 +22,19 @@ export interface GenderCount {
   n: number;
 }
 
+export interface InactiveCode {
+  criterionName: string;
+  domain: string;
+  conceptId: number;
+  conceptName: string;
+  vocabularyId: string;
+  conceptCode: string;
+  invalidReason: string;
+  count: number;
+  replacementConceptId: number | null;
+  replacementConceptName: string | null;
+}
+
 export interface DatasetSummary {
   personCount: number;
   dateRange: { minDate: string | null; maxDate: string | null };
@@ -63,6 +76,9 @@ export interface CsItem {
   conceptName?: string;
   domainId?: string;
   vocabularyId?: string;
+  // Solo viene poblado al cargar un set existente (getConceptSet) — WebAPI codifica "válido"
+  // como el string "V" (nunca null), a diferencia de Concept.invalid_reason (null = válido).
+  invalidReason?: string;
   isExcluded: boolean;
   includeDescendants: boolean;
   includeMapped: boolean;
@@ -128,6 +144,10 @@ export class ApiService {
 
   updateConceptSet(id: number, name: string, items: CsItem[]): Observable<{ ok: boolean }> {
     return this.http.put<{ ok: boolean }>(`/api/conceptsets/${id}`, { name, items });
+  }
+
+  deleteConceptSet(id: number): Observable<{ ok: boolean }> {
+    return this.http.delete<{ ok: boolean }>(`/api/conceptsets/${id}`);
   }
 
   cohortSelect(criteria: CohortCriteria): Observable<CohortResult> {
@@ -241,6 +261,8 @@ export interface CohortResult {
   byGender: GenderCount[];
   byDecade: { decade: number; n: number }[];
   topCodes: Record<string, TopCode[]>;
+  inactiveCodes: InactiveCode[];
+  inactivePatientCount: number;
 }
 
 export type Granularity = 'year' | 'month' | 'day';

@@ -165,5 +165,100 @@ export async function runCohort(criteria: CohortCriteria) {
     for (const domain of Object.keys(DOMAIN_TABLE)) topCodes[domain] = [];
   }
 
-  return { total, byGender, byDecade, topCodes };
+  // Códigos ya inactivos que "pegan" en alguno de los CRITERIOS DE INCLUSIÓN usados para
+  // definir la cohorte (entry event + calificadores) — no en exclusiones: los miembros de la
+  // cohorte por definición no tienen eventos que matcheen una exclusión (ni en su forma activa
+  // ni en la inactiva, es un NOT EXISTS), así que ahí siempre daría cero.
+  // resolveToIds ya expande vía concept_ancestor SIN filtrar standard/invalid (así matchea Atlas),
+  // así que la lista de ids de un criterio puede incluir concept_ids hoy retirados — esto muestra
+  // cuáles, cuántos eventos reales los usan, y el reemplazo vigente (relación histórica
+  // same_as/was_a/poss_eq/replaced_by) cuando existe.
+  interface InactiveCriterionHit {
+    criterionName: string;
+    domain: string;
+    conceptId: number;
+    conceptName: string;
+    vocabularyId: string;
+    conceptCode: string;
+    invalidReason: string;
+    count: number;
+    replacementConceptId: number | null;
+    replacementConceptName: string | null;
+  }
+  const inactiveCodes: InactiveCriterionHit[] = [];
+  let inactivePatientCount = 0;
+  if (total > 0) {
+    const affectedByCriterion: { dt: (typeof DOMAIN_TABLE)[string]; inactiveIds: number[] }[] = [];
+
+    for (const c of inclusion) {
+      const dt = DOMAIN_TABLE[c.domain];
+      if (!dt) continue;
+      const ids = await criterionConceptIds(c);
+      if (!ids.length) continue;
+
+      const invalidRows = await q<{ concept_id: number }>(
+        `SELECT concept_id FROM vocab.concept WHERE concept_id = ANY($1::bigint[]) AND invalid_reason IS NOT NULL`,
+        [ids]
+      );
+      const inactiveIds = invalidRows.map((r) => Number(r.concept_id));
+      if (!inactiveIds.length) continue;
+
+      const hitParams = [...params, inactiveIds];
+      const hitRows = await q<any>(
+        `${cohortCte}
+        SELECT e.${dt.conceptCol} AS concept_id, c.concept_name, c.vocabulary_id, c.concept_code, c.invalid_reason,
+               COUNT(*) AS n, repl.concept_id AS replacement_id, repl.concept_name AS replacement_name
+        FROM ${schema}.${dt.table} e
+        JOIN cohort ON cohort.person_id = e.person_id
+        JOIN vocab.concept c ON c.concept_id = e.${dt.conceptCol}
+        LEFT JOIN LATERAL (
+          SELECT c2.concept_id, c2.concept_name
+          FROM vocab.concept_relationship cr
+          JOIN vocab.concept c2 ON c2.concept_id = cr.concept_id_2
+          WHERE cr.concept_id_1 = c.concept_id
+            AND cr.relationship_id IN ('Concept replaced by', 'Concept same_as to', 'Concept was_a to', 'Concept poss_eq to')
+            AND cr.invalid_reason IS NULL
+          LIMIT 1
+        ) repl ON true
+        WHERE e.${dt.conceptCol} = ANY($${hitParams.length}::bigint[])
+        GROUP BY e.${dt.conceptCol}, c.concept_name, c.vocabulary_id, c.concept_code, c.invalid_reason, repl.concept_id, repl.concept_name
+        ORDER BY n DESC`,
+        hitParams
+      );
+      const criterionName = c.conceptSetName ?? c.domain;
+      for (const r of hitRows) {
+        inactiveCodes.push({
+          criterionName,
+          domain: c.domain,
+          conceptId: Number(r.concept_id),
+          conceptName: r.concept_name,
+          vocabularyId: r.vocabulary_id,
+          conceptCode: r.concept_code,
+          invalidReason: r.invalid_reason,
+          count: Number(r.n),
+          replacementConceptId: r.replacement_id != null ? Number(r.replacement_id) : null,
+          replacementConceptName: r.replacement_name ?? null,
+        });
+      }
+      affectedByCriterion.push({ dt, inactiveIds });
+    }
+
+    if (affectedByCriterion.length) {
+      const affParams: any[] = [...params];
+      const affPush = (v: any) => `$${affParams.push(v)}`;
+      const affectedParts = affectedByCriterion.map(
+        ({ dt, inactiveIds }) =>
+          `SELECT e.person_id FROM ${schema}.${dt.table} e
+           JOIN cohort ON cohort.person_id = e.person_id
+           WHERE e.${dt.conceptCol} = ANY(${affPush(inactiveIds)}::bigint[])`
+      );
+      const affectedRow = (
+        await q<any>(`${cohortCte} SELECT COUNT(DISTINCT person_id) AS n FROM (${affectedParts.join(" UNION ALL ")}) affected`, affParams)
+      )[0];
+      inactivePatientCount = Number(affectedRow.n);
+    }
+    inactiveCodes.sort((a, b) => b.count - a.count);
+  }
+
+  return { total, byGender, byDecade, topCodes, inactiveCodes, inactivePatientCount };
 }

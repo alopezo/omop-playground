@@ -51,7 +51,7 @@ import { AppState } from './app-state.service';
           <tbody>
             <tr *ngFor="let it of items; let i = index" [class.excl]="it.isExcluded">
               <td>
-                <div class="cname">{{ it.conceptName }}</div>
+                <div class="cname" [class.inactive]="isWebapiInactive(it.invalidReason)">{{ it.conceptName }}</div>
                 <div class="cmeta mono">{{ it.vocabularyId }} · {{ it.domainId }}</div>
               </td>
               <td class="ctr"><input type="checkbox" [(ngModel)]="it.includeDescendants" (ngModelChange)="preview()" /></td>
@@ -68,6 +68,7 @@ import { AppState } from './app-state.service';
         </div>
         <div class="actions" *ngIf="items.length">
           <button class="save" (click)="save()" [disabled]="!csName.trim()">{{ currentSetId ? 'Update' : 'Create' }} in WebAPI</button>
+          <button class="danger" *ngIf="currentSetId" (click)="deleteSet()" [disabled]="deleting">{{ deleting ? 'deleting…' : 'Delete' }}</button>
           <span class="savemsg">{{ saveMsg }}</span>
         </div>
         <button class="toggle-resolved" *ngIf="resolved?.concepts?.length" (click)="showResolved = !showResolved">
@@ -77,7 +78,7 @@ import { AppState } from './app-state.service';
           <table>
             <thead><tr><th>Concept</th><th>Code</th><th>Vocabulary</th><th>Domain</th></tr></thead>
             <tbody>
-              <tr *ngFor="let c of resolved!.concepts | slice:0:visibleResolvedCount">
+              <tr *ngFor="let c of resolved!.concepts | slice:0:visibleResolvedCount" [class.inactive]="!!c.invalid_reason">
                 <td>{{ c.concept_name }}</td>
                 <td class="mono">{{ c.concept_code }}</td>
                 <td>{{ c.vocabulary_id }}</td>
@@ -113,7 +114,14 @@ export class ConceptSetsComponent implements OnInit {
   showResolved = false;
   visibleResolvedCount = 100;
   saveMsg = '';
+  deleting = false;
   private resolve$ = new Subject<void>();
+
+  // WebAPI codifica "válido" como el string "V" (nunca null) — a diferencia de
+  // Concept.invalid_reason (null = válido, usado en la tabla de resueltos de abajo).
+  isWebapiInactive(invalidReason: string | undefined): boolean {
+    return !!invalidReason && invalidReason !== 'V';
+  }
 
   ngOnInit(): void {
     this.search$
@@ -161,5 +169,14 @@ export class ConceptSetsComponent implements OnInit {
         error: (e) => (this.saveMsg = 'error: ' + (e?.error?.error ?? e.message)),
       });
     }
+  }
+  deleteSet(): void {
+    if (!this.currentSetId) return;
+    if (!confirm(`Delete concept set "${this.csName}"? This also removes it from Atlas — anything using it (saved cohorts, examples) will break.`)) return;
+    this.deleting = true;
+    this.api.deleteConceptSet(this.currentSetId).subscribe({
+      next: () => { this.deleting = false; this.newSet(); this.state.refreshSets(); },
+      error: (e) => { this.deleting = false; this.saveMsg = 'error: ' + (e?.error?.error ?? e.message); },
+    });
   }
 }

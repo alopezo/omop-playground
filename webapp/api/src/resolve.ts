@@ -60,9 +60,9 @@ export async function resolveExpression(items: CsItem[], previewLimit = 500) {
     SELECT
       (SELECT COUNT(*) FROM resolved) AS total,
       c.concept_id, c.concept_name, c.concept_code, c.domain_id, c.vocabulary_id,
-      c.concept_class_id, c.standard_concept
+      c.concept_class_id, c.standard_concept, c.invalid_reason
     FROM resolved r JOIN vocab.concept c ON c.concept_id = r.cid
-    ORDER BY (c.standard_concept = 'S') DESC, c.concept_name
+    ORDER BY (c.invalid_reason IS NULL) DESC, (c.standard_concept = 'S') DESC NULLS LAST, c.concept_name
     LIMIT ${previewLimit}`;
 
   const rows = await q<any>(sql, params);

@@ -216,6 +216,15 @@ app.put("/api/conceptsets/:id", async (req, res) => {
   }
 });
 
+app.delete("/api/conceptsets/:id", async (req, res) => {
+  try {
+    await webapi.deleteConceptSet(Number(req.params.id));
+    res.json({ ok: true });
+  } catch (e: any) {
+    res.status(502).json({ error: e.message });
+  }
+});
+
 // Cohort select: criterios de evento (concept set guardado o inline) + demografía → conteo + demografía.
 app.post("/api/cohorts/select", async (req, res) => {
   try {

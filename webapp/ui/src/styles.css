@@ -43,6 +43,8 @@ button { cursor: pointer; border: 1px solid #d1d5db; background: #fff; border-ra
 button:disabled { opacity: 0.5; cursor: default; }
 button.x { border: none; color: #b91c1c; font-size: 1rem; padding: 0 0.4rem; }
 button.save { background: #1d9e75; color: #fff; border-color: #0f6e56; font-weight: 500; }
+button.danger { background: #fff; color: #b91c1c; border-color: #f3c2c2; }
+button.danger:hover:not(:disabled) { background: #fef2f2; }
 .row { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
 .hint { color: #6b7280; font-size: 0.9rem; margin: 0.75rem 0; }
 .muted { color: #9ca3af; font-weight: 400; font-size: 0.8rem; }
@@ -112,6 +114,8 @@ tbody tr:hover { background: #f7f9fc; }
 .csname { width: 100%; box-sizing: border-box; margin-bottom: 0.6rem; }
 .items td { vertical-align: top; }
 .items tr.excl .cname { text-decoration: line-through; color: #b91c1c; }
+/* Conceptos inactivos (deprecated/updated) en rojo, como Atlas — sin tachar (eso es "excluded"). */
+.cname.inactive, tr.inactive td { color: #b91c1c; }
 .resolved { margin: 0.75rem 0; font-size: 0.95rem; }
 .resolved .trunc { color: #6b7280; font-size: 0.8rem; margin-left: 0.4rem; }
 .actions { display: flex; align-items: center; gap: 0.75rem; }

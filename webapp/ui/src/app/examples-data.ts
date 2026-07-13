@@ -219,4 +219,23 @@ export const EXAMPLES: Example[] = [
       ],
     },
   },
+  {
+    module: 'cohorts',
+    moduleLabel: 'Cohorts',
+    title: 'Historical code resolution (humerus X-ray)',
+    description:
+      'Build a cohort from the current standard concept for a humerus X-ray. Its concept set has "map to source codes" enabled, which pulls in an old, now-retired SNOMED code ("Radiography of humerus") that patients are still coded with — see "Inactive codes in your criteria" for how many.',
+    data: {
+      dataset: 'cdm',
+      gender: '',
+      inclusionNames: ['Humerus X-ray'],
+      conceptSets: [
+        {
+          name: 'Humerus X-ray',
+          domain: 'Procedure',
+          items: [{ conceptId: 37016879, isExcluded: false, includeDescendants: true, includeMapped: true }],
+        },
+      ],
+    },
+  },
 ];

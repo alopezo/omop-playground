@@ -1,14 +1,28 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ApiService, EventCriterion, CohortResult } from './api.service';
+import { ApiService, ConceptSetSummary, EventCriterion, CohortResult } from './api.service';
 import { AppState } from './app-state.service';
+import { ExamplesRegistry } from './examples-registry.service';
 import { GenderPieComponent } from './gender-pie.component';
 import { TopCodesGridComponent } from './top-codes-grid.component';
+import { InactiveCodesComponent } from './inactive-codes.component';
+
+// Payload que la página de Examples deja para este módulo. Igual patrón que los demás: las
+// listas se resuelven por NOMBRE de concept set (ensuredConceptSets primero, luego guardados).
+interface CohortsExampleData {
+  dataset?: string;
+  gender?: 'M' | 'F' | '';
+  minAge?: number | null;
+  maxAge?: number | null;
+  inclusionNames?: string[];
+  exclusionNames?: string[];
+  ensuredConceptSets?: ConceptSetSummary[];
+}
 
 @Component({
   selector: 'app-cohorts',
-  imports: [CommonModule, FormsModule, GenderPieComponent, TopCodesGridComponent],
+  imports: [CommonModule, FormsModule, GenderPieComponent, TopCodesGridComponent, InactiveCodesComponent],
   template: `
     <h1>Cohorts</h1>
     <p class="sub">Define a cohort by demographics and event criteria, and see its patient count and demographic breakdown.</p>
@@ -92,12 +106,19 @@ import { TopCodesGridComponent } from './top-codes-grid.component';
         </div>
 
         <app-top-codes-grid [topCodes]="cohResult.topCodes"></app-top-codes-grid>
+
+        <app-inactive-codes
+          [inactiveCodes]="cohResult.inactiveCodes"
+          [affectedPatients]="cohResult.inactivePatientCount"
+          [totalPatients]="cohResult.total"
+        ></app-inactive-codes>
       </div>
     </div>
   `,
 })
-export class CohortsComponent {
+export class CohortsComponent implements OnInit {
   private api = inject(ApiService);
+  private examplesRegistry = inject(ExamplesRegistry);
   state = inject(AppState);
 
   domains = ['Condition', 'Drug', 'Procedure', 'Measurement', 'Observation', 'Death'];
@@ -112,6 +133,29 @@ export class CohortsComponent {
   cohResult?: CohortResult;
   cohLoading = false;
 
+  ngOnInit(): void {
+    const pending = this.examplesRegistry.consumePending('cohorts');
+    if (pending) this.applyExample(pending);
+  }
+
+  private applyExample(data: CohortsExampleData): void {
+    if (data.dataset) this.state.selectedDataset = data.dataset;
+    this.cohGender = data.gender ?? '';
+    this.cohMinAge = data.minAge ?? null;
+    this.cohMaxAge = data.maxAge ?? null;
+    const sets = data.ensuredConceptSets?.length ? data.ensuredConceptSets : this.state.savedSets;
+    const findSet = (name: string) => sets.find((s) => s.name === name) ?? this.state.savedSets.find((s) => s.name === name);
+    const toCriterion = (name: string): EventCriterion | undefined => {
+      const set = findSet(name);
+      if (!set) return undefined;
+      return { domain: set.domain ?? 'Condition', savedConceptSetId: set.id, conceptSetName: set.name };
+    };
+
+    this.inclusion = (data.inclusionNames ?? []).map(toCriterion).filter((c): c is EventCriterion => !!c);
+    this.exclusion = (data.exclusionNames ?? []).map(toCriterion).filter((c): c is EventCriterion => !!c);
+    this.generateCohort();
+  }
+
   onSetChange(id?: number): void {
     const dom = this.state.savedSets.find((s) => s.id === id)?.domain;
     if (dom && this.domains.includes(dom)) this.newCritDomain = dom;
@@ -120,15 +164,24 @@ export class CohortsComponent {
   addCriterion(): void {
     if (this.newCritDomain === 'Death') {
       (this.newCritKind === 'inclusion' ? this.inclusion : this.exclusion).push({ domain: 'Death' });
+      this.onCriteriaChange();
       return;
     }
     if (!this.newCritSetId) return;
     const set = this.state.savedSets.find((s) => s.id === this.newCritSetId);
     const crit: EventCriterion = { domain: this.newCritDomain, savedConceptSetId: this.newCritSetId, conceptSetName: set?.name };
     (this.newCritKind === 'inclusion' ? this.inclusion : this.exclusion).push(crit);
+    this.onCriteriaChange();
   }
   removeCriterion(kind: 'inclusion' | 'exclusion', i: number): void {
     (kind === 'inclusion' ? this.inclusion : this.exclusion).splice(i, 1);
+    this.onCriteriaChange();
+  }
+  // Cualquier cambio a los criterios invalida el resultado corrido — se blanquea siempre, y si
+  // todavía queda al menos un criterio de inclusión se re-genera la cohorte automáticamente.
+  private onCriteriaChange(): void {
+    this.cohResult = undefined;
+    if (this.inclusion.length) this.generateCohort();
   }
   generateCohort(): void {
     if (!this.state.selectedDataset || !this.inclusion.length) return;

@@ -44,6 +44,10 @@ export async function getConceptSet(id: number) {
     conceptName: it.concept.CONCEPT_NAME,
     domainId: it.concept.DOMAIN_ID,
     vocabularyId: it.concept.VOCABULARY_ID,
+    // WebAPI codifica "válido" como el string "V" (nunca null) — a diferencia de nuestro propio
+    // vocab.concept.invalid_reason (NULL = válido). Se deja tal cual viene, el frontend decide
+    // "invalid_reason !== 'V'" para pintar en rojo, como Atlas.
+    invalidReason: it.concept.INVALID_REASON,
     isExcluded: !!it.isExcluded,
     includeDescendants: !!it.includeDescendants,
     includeMapped: !!it.includeMapped,
