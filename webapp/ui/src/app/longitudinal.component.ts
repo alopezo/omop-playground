@@ -48,9 +48,9 @@ interface LongitudinalExampleData {
           </select>
         </label>
         <div class="addrow">
-          <select [(ngModel)]="baseSetId" (ngModelChange)="baseDomain = domainOf($event, baseDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
+          <select *ngIf="baseDomain !== 'Death'" [(ngModel)]="baseSetId" (ngModelChange)="baseDomain = domainOf($event, baseDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
           <select [(ngModel)]="baseDomain"><option *ngFor="let d of domains" [value]="d">{{ d }}</option></select>
-          <button (click)="addBase()" [disabled]="!baseSetId">+ requirement</button>
+          <button (click)="addBase()" [disabled]="baseDomain !== 'Death' && !baseSetId">+ requirement</button>
         </div>
         <ul class="clist">
           <li *ngIf="!baseInclusion.length" class="hint">No requirements — base = all patients.</li>
@@ -89,9 +89,9 @@ interface LongitudinalExampleData {
         </label>
         <div class="addrow">
           <input type="text" [(ngModel)]="eventName" placeholder="Event name (optional)" />
-          <select [(ngModel)]="eventSetId" (ngModelChange)="eventDomain = domainOf($event, eventDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
+          <select *ngIf="eventDomain !== 'Death'" [(ngModel)]="eventSetId" (ngModelChange)="eventDomain = domainOf($event, eventDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
           <select [(ngModel)]="eventDomain"><option *ngFor="let d of domains" [value]="d">{{ d }}</option></select>
-          <button (click)="addEvent()" [disabled]="!eventSetId">+ event</button>
+          <button (click)="addEvent()" [disabled]="eventDomain !== 'Death' && !eventSetId">+ event</button>
         </div>
         <ul class="clist">
           <li *ngIf="!events.length" class="hint">Add at least one event.</li>
@@ -134,7 +134,7 @@ export class LongitudinalComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private examplesRegistry = inject(ExamplesRegistry);
   state = inject(AppState);
-  domains = ['Condition', 'Drug', 'Procedure', 'Measurement', 'Observation'];
+  domains = ['Condition', 'Drug', 'Procedure', 'Measurement', 'Observation', 'Death'];
   private datasetChangeSub?: Subscription;
 
   @ViewChild('chart', { static: true }) chartRef!: ElementRef<HTMLDivElement>;
@@ -243,6 +243,11 @@ export class LongitudinalComponent implements OnInit, OnDestroy {
   }
 
   addBase() {
+    if (this.baseDomain === 'Death') {
+      this.baseInclusion.push({ domain: 'Death' });
+      this.onBaseCriteriaChange();
+      return;
+    }
     if (!this.baseSetId) return;
     this.baseInclusion.push({ domain: this.baseDomain, savedConceptSetId: this.baseSetId, conceptSetName: this.setName(this.baseSetId) });
     this.baseSetId = undefined;
@@ -254,6 +259,12 @@ export class LongitudinalComponent implements OnInit, OnDestroy {
   }
 
   addEvent() {
+    if (this.eventDomain === 'Death') {
+      this.events.push({ name: this.eventName.trim() || 'Death', domain: 'Death' });
+      this.eventName = '';
+      this.onCriteriaChange();
+      return;
+    }
     if (!this.eventSetId) return;
     const nm = this.eventName.trim() || this.setName(this.eventSetId) || 'event';
     this.events.push({ name: nm, domain: this.eventDomain, savedConceptSetId: this.eventSetId });

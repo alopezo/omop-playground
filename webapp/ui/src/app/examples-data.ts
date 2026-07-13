@@ -115,7 +115,7 @@ export const EXAMPLES: Example[] = [
     title: 'Breast cancer prevention after BRCA1 mutation',
     description: 'Among patients with a detected BRCA1 mutation, compare subsequent breast cancer rates for patients receiving prevention medication vs all other patients.',
     data: {
-      dataset: 'cdm_brca',
+      dataset: 'cdm_hospital',
       gender: '',
       baseInclusionNames: ['BRCA1 mutation'],
       treatmentNames: ['Breast cancer prevention medication'],
@@ -178,6 +178,43 @@ export const EXAMPLES: Example[] = [
           name: 'Chronic sinusitis',
           domain: 'Condition',
           items: [{ conceptId: 257012, isExcluded: false, includeDescendants: true, includeMapped: false }],
+        },
+      ],
+    },
+  },
+  {
+    module: 'group-comparison',
+    moduleLabel: 'Group Comparison',
+    title: 'Mortality after COVID-19 by comorbidity',
+    description:
+      'Among patients diagnosed with COVID-19, compare death rates for those who also have diabetes, hypertension, or obesity against everyone else. "Death" is the special Death-domain outcome, backed directly by the OMOP death table.',
+    data: {
+      dataset: 'cdm_hospital',
+      gender: '',
+      baseInclusionNames: ['COVID Diagnosis'],
+      groupNames: ['Diabetes Mellitus', 'Hypertension', 'Obesity SCT'],
+      outcomeNames: ['Death'],
+      includeOthers: true,
+      conceptSets: [
+        {
+          name: 'COVID Diagnosis',
+          domain: 'Condition',
+          items: [{ conceptId: 320651, isExcluded: false, includeDescendants: true, includeMapped: true }],
+        },
+        {
+          name: 'Diabetes Mellitus',
+          domain: 'Condition',
+          items: [{ conceptId: 201820, isExcluded: false, includeDescendants: true, includeMapped: true }],
+        },
+        {
+          name: 'Hypertension',
+          domain: 'Condition',
+          items: [{ conceptId: 316866, isExcluded: false, includeDescendants: true, includeMapped: true }],
+        },
+        {
+          name: 'Obesity SCT',
+          domain: 'Condition',
+          items: [{ conceptId: 433736, isExcluded: false, includeDescendants: true, includeMapped: true }],
         },
       ],
     },

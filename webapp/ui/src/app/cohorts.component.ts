@@ -27,7 +27,7 @@ import { TopCodesGridComponent } from './top-codes-grid.component';
       <p class="note">Age is computed <strong>at the index event</strong> — the person's first event matching the entry criterion (the first inclusion criterion), following OMOP convention. Not age “today”.</p>
 
       <div class="addcrit row">
-        <label>Concept set
+        <label *ngIf="newCritDomain !== 'Death'">Concept set
           <select [(ngModel)]="newCritSetId" (ngModelChange)="onSetChange($event)">
             <option [ngValue]="undefined">— choose —</option>
             <option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option>
@@ -44,7 +44,7 @@ import { TopCodesGridComponent } from './top-codes-grid.component';
             <option value="exclusion">exclude</option>
           </select>
         </label>
-        <button (click)="addCriterion()" [disabled]="!newCritSetId">+ criterion</button>
+        <button (click)="addCriterion()" [disabled]="newCritDomain !== 'Death' && !newCritSetId">+ criterion</button>
       </div>
 
       <div class="crit-lists">
@@ -100,7 +100,7 @@ export class CohortsComponent {
   private api = inject(ApiService);
   state = inject(AppState);
 
-  domains = ['Condition', 'Drug', 'Procedure', 'Measurement', 'Observation'];
+  domains = ['Condition', 'Drug', 'Procedure', 'Measurement', 'Observation', 'Death'];
   cohGender: 'M' | 'F' | '' = '';
   cohMinAge: number | null = null;
   cohMaxAge: number | null = null;
@@ -118,6 +118,10 @@ export class CohortsComponent {
   }
 
   addCriterion(): void {
+    if (this.newCritDomain === 'Death') {
+      (this.newCritKind === 'inclusion' ? this.inclusion : this.exclusion).push({ domain: 'Death' });
+      return;
+    }
     if (!this.newCritSetId) return;
     const set = this.state.savedSets.find((s) => s.id === this.newCritSetId);
     const crit: EventCriterion = { domain: this.newCritDomain, savedConceptSetId: this.newCritSetId, conceptSetName: set?.name };

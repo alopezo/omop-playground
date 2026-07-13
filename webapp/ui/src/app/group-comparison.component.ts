@@ -49,9 +49,9 @@ async function loadPlotly(): Promise<typeof Plotly> {
           </select>
         </label>
         <div class="addrow">
-          <select [(ngModel)]="baseSetId" (ngModelChange)="baseDomain = domainOf($event, baseDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
+          <select *ngIf="baseDomain !== 'Death'" [(ngModel)]="baseSetId" (ngModelChange)="baseDomain = domainOf($event, baseDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
           <select [(ngModel)]="baseDomain"><option *ngFor="let d of domains" [value]="d">{{ d }}</option></select>
-          <button (click)="addBase()" [disabled]="!baseSetId">+ requirement</button>
+          <button (click)="addBase()" [disabled]="baseDomain !== 'Death' && !baseSetId">+ requirement</button>
         </div>
         <ul class="clist">
           <li *ngIf="!baseInclusion.length" class="hint">No requirements — base = all patients.</li>
@@ -68,9 +68,9 @@ async function loadPlotly(): Promise<typeof Plotly> {
         <h2>Groups</h2>
         <div class="addrow">
           <input type="text" [(ngModel)]="groupName" placeholder="Group name (optional)" />
-          <select [(ngModel)]="groupSetId" (ngModelChange)="groupDomain = domainOf($event, groupDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
+          <select *ngIf="groupDomain !== 'Death'" [(ngModel)]="groupSetId" (ngModelChange)="groupDomain = domainOf($event, groupDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
           <select [(ngModel)]="groupDomain"><option *ngFor="let d of domains" [value]="d">{{ d }}</option></select>
-          <button (click)="addGroup()" [disabled]="!groupSetId">+ group</button>
+          <button (click)="addGroup()" [disabled]="groupDomain !== 'Death' && !groupSetId">+ group</button>
         </div>
         <ul class="clist">
           <li *ngIf="!groups.length" class="hint">Add at least one group.</li>
@@ -84,9 +84,9 @@ async function loadPlotly(): Promise<typeof Plotly> {
         <h2>Outcomes to measure</h2>
         <div class="addrow">
           <input type="text" [(ngModel)]="outName" placeholder="Outcome name (optional)" />
-          <select [(ngModel)]="outSetId" (ngModelChange)="outDomain = domainOf($event, outDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
+          <select *ngIf="outDomain !== 'Death'" [(ngModel)]="outSetId" (ngModelChange)="outDomain = domainOf($event, outDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
           <select [(ngModel)]="outDomain"><option *ngFor="let d of domains" [value]="d">{{ d }}</option></select>
-          <button (click)="addOutcome()" [disabled]="!outSetId">+ outcome</button>
+          <button (click)="addOutcome()" [disabled]="outDomain !== 'Death' && !outSetId">+ outcome</button>
         </div>
         <ul class="clist">
           <li *ngIf="!outcomes.length" class="hint">Add at least one outcome.</li>
@@ -143,7 +143,7 @@ export class GroupComparisonComponent implements OnInit {
   private api = inject(ApiService);
   private examplesRegistry = inject(ExamplesRegistry);
   state = inject(AppState);
-  domains = ['Condition', 'Drug', 'Procedure', 'Measurement', 'Observation'];
+  domains = ['Condition', 'Drug', 'Procedure', 'Measurement', 'Observation', 'Death'];
 
   // static: true porque el div ya no está detrás de un *ngIf — evita la carrera de esperar el próximo tick.
   @ViewChild('chart', { static: true }) chartRef!: ElementRef<HTMLDivElement>;
@@ -183,6 +183,9 @@ export class GroupComparisonComponent implements OnInit {
     const sets = data.ensuredConceptSets?.length ? data.ensuredConceptSets : this.state.savedSets;
     const findSet = (name: string) => sets.find((s) => s.name === name) ?? this.state.savedSets.find((s) => s.name === name);
     const toCriterion = (name: string): GcCriterion | undefined => {
+      // "Death" es un criterio especial de dominio Death (tabla death real, sin concept set) —
+      // no lo resolvemos contra el viejo concept set "Death" (dominio Observation, sin datos ahí).
+      if (name === 'Death') return { name: 'Death', domain: 'Death' };
       const set = findSet(name);
       if (!set) return undefined;
       return { name: set.name, domain: set.domain ?? 'Condition', savedConceptSetId: set.id, conceptSetName: set.name };
@@ -244,6 +247,11 @@ export class GroupComparisonComponent implements OnInit {
   }
 
   addBase() {
+    if (this.baseDomain === 'Death') {
+      this.baseInclusion.push({ domain: 'Death' });
+      this.onBaseCriteriaChange();
+      return;
+    }
     if (!this.baseSetId) return;
     this.baseInclusion.push({ domain: this.baseDomain, savedConceptSetId: this.baseSetId, conceptSetName: this.setName(this.baseSetId) });
     this.baseSetId = undefined;
@@ -254,6 +262,12 @@ export class GroupComparisonComponent implements OnInit {
     this.onBaseCriteriaChange();
   }
   addGroup() {
+    if (this.groupDomain === 'Death') {
+      this.groups.push({ name: this.groupName.trim() || 'Death', domain: 'Death' });
+      this.groupName = '';
+      this.onCriteriaChange();
+      return;
+    }
     if (!this.groupSetId) return;
     const nm = this.groupName.trim() || this.setName(this.groupSetId) || 'group';
     this.groups.push({ name: nm, domain: this.groupDomain, savedConceptSetId: this.groupSetId });
@@ -265,6 +279,12 @@ export class GroupComparisonComponent implements OnInit {
     this.onCriteriaChange();
   }
   addOutcome() {
+    if (this.outDomain === 'Death') {
+      this.outcomes.push({ name: this.outName.trim() || 'Death', domain: 'Death' });
+      this.outName = '';
+      this.onCriteriaChange();
+      return;
+    }
     if (!this.outSetId) return;
     const nm = this.outName.trim() || this.setName(this.outSetId) || 'outcome';
     this.outcomes.push({ name: nm, domain: this.outDomain, savedConceptSetId: this.outSetId });

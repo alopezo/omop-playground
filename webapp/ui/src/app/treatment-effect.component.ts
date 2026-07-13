@@ -47,9 +47,9 @@ interface TreatmentEffectExampleData {
           </select>
         </label>
         <div class="addrow">
-          <select [(ngModel)]="baseSetId" (ngModelChange)="baseDomain = domainOf($event, baseDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
+          <select *ngIf="baseDomain !== 'Death'" [(ngModel)]="baseSetId" (ngModelChange)="baseDomain = domainOf($event, baseDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
           <select [(ngModel)]="baseDomain"><option *ngFor="let d of domains" [value]="d">{{ d }}</option></select>
-          <button (click)="addBase()" [disabled]="!baseSetId">+ requirement</button>
+          <button (click)="addBase()" [disabled]="baseDomain !== 'Death' && !baseSetId">+ requirement</button>
         </div>
         <ul class="clist">
           <li *ngIf="!baseInclusion.length" class="hint">Add at least one requirement — its first occurrence defines the index date.</li>
@@ -66,9 +66,9 @@ interface TreatmentEffectExampleData {
         <h2>Treatments</h2>
         <div class="addrow">
           <input type="text" [(ngModel)]="treatmentName" placeholder="Treatment name (optional)" />
-          <select [(ngModel)]="treatmentSetId" (ngModelChange)="treatmentDomain = domainOf($event, treatmentDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
+          <select *ngIf="treatmentDomain !== 'Death'" [(ngModel)]="treatmentSetId" (ngModelChange)="treatmentDomain = domainOf($event, treatmentDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
           <select [(ngModel)]="treatmentDomain"><option *ngFor="let d of domains" [value]="d">{{ d }}</option></select>
-          <button (click)="addTreatment()" [disabled]="!treatmentSetId">+ treatment</button>
+          <button (click)="addTreatment()" [disabled]="treatmentDomain !== 'Death' && !treatmentSetId">+ treatment</button>
         </div>
         <ul class="clist">
           <li *ngIf="!treatments.length" class="hint">Add at least one treatment.</li>
@@ -90,9 +90,9 @@ interface TreatmentEffectExampleData {
         <h2>Subsequent outcomes</h2>
         <div class="addrow">
           <input type="text" [(ngModel)]="outName" placeholder="Outcome name (optional)" />
-          <select [(ngModel)]="outSetId" (ngModelChange)="outDomain = domainOf($event, outDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
+          <select *ngIf="outDomain !== 'Death'" [(ngModel)]="outSetId" (ngModelChange)="outDomain = domainOf($event, outDomain)"><option [ngValue]="undefined">— concept set —</option><option *ngFor="let s of state.savedSets" [ngValue]="s.id">{{ s.name }}</option></select>
           <select [(ngModel)]="outDomain"><option *ngFor="let d of domains" [value]="d">{{ d }}</option></select>
-          <button (click)="addOutcome()" [disabled]="!outSetId">+ outcome</button>
+          <button (click)="addOutcome()" [disabled]="outDomain !== 'Death' && !outSetId">+ outcome</button>
         </div>
         <ul class="clist">
           <li *ngIf="!outcomes.length" class="hint">Add at least one outcome. Only occurrences after the index date count.</li>
@@ -198,7 +198,7 @@ export class TreatmentEffectComponent implements OnInit {
   private api = inject(ApiService);
   private examplesRegistry = inject(ExamplesRegistry);
   state = inject(AppState);
-  domains = ['Condition', 'Drug', 'Procedure', 'Measurement', 'Observation'];
+  domains = ['Condition', 'Drug', 'Procedure', 'Measurement', 'Observation', 'Death'];
 
   @ViewChild('chart', { static: true }) chartRef!: ElementRef<HTMLDivElement>;
 
@@ -319,6 +319,11 @@ export class TreatmentEffectComponent implements OnInit {
   }
 
   addBase() {
+    if (this.baseDomain === 'Death') {
+      this.baseInclusion.push({ domain: 'Death' });
+      this.onBaseCriteriaChange();
+      return;
+    }
     if (!this.baseSetId) return;
     this.baseInclusion.push({ domain: this.baseDomain, savedConceptSetId: this.baseSetId, conceptSetName: this.setName(this.baseSetId) });
     this.baseSetId = undefined;
@@ -329,6 +334,12 @@ export class TreatmentEffectComponent implements OnInit {
     this.onBaseCriteriaChange();
   }
   addTreatment() {
+    if (this.treatmentDomain === 'Death') {
+      this.treatments.push({ name: this.treatmentName.trim() || 'Death', domain: 'Death' });
+      this.treatmentName = '';
+      this.onCriteriaChange();
+      return;
+    }
     if (!this.treatmentSetId) return;
     const nm = this.treatmentName.trim() || this.setName(this.treatmentSetId) || 'treatment';
     this.treatments.push({ name: nm, domain: this.treatmentDomain, savedConceptSetId: this.treatmentSetId });
@@ -340,6 +351,12 @@ export class TreatmentEffectComponent implements OnInit {
     this.onCriteriaChange();
   }
   addOutcome() {
+    if (this.outDomain === 'Death') {
+      this.outcomes.push({ name: this.outName.trim() || 'Death', domain: 'Death' });
+      this.outName = '';
+      this.onCriteriaChange();
+      return;
+    }
     if (!this.outSetId) return;
     const nm = this.outName.trim() || this.setName(this.outSetId) || 'outcome';
     this.outcomes.push({ name: nm, domain: this.outDomain, savedConceptSetId: this.outSetId });

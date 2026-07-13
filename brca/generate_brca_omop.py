@@ -1,7 +1,7 @@
 """
 Reproduce el escenario BRCA1/Tamoxifeno de Snolytical (IHTSDO health-data-analytics,
 DemoPatientDataGenerator.scenarioBrcaTamoxifen) directamente como filas OMOP CDM,
-en el schema cdm_brca.
+en el schema cdm_hospital.
 
 Modelo embebido (ground truth):
   - Mujeres >30: 0.2% son BRCA1 mutation positive
@@ -30,7 +30,7 @@ from psycopg2.extras import execute_values
 DB = dict(host=os.environ["DB_HOST"], port=os.environ["DB_PORT"], dbname=os.environ["DB_NAME"],
           user=os.environ["DB_USER"], password=os.environ["DB_PASS"])
 POP = int(os.environ.get("POP_SIZE", "300000"))
-SCHEMA = os.environ.get("CDM_SCHEMA", "cdm_brca")
+SCHEMA = os.environ.get("CDM_SCHEMA", "cdm_hospital")
 random.seed(42)  # reproducible
 
 # Conceptos ancla (OMOP concept_id)

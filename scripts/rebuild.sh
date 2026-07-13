@@ -51,6 +51,7 @@ wait
 
 echo "### 3b. Vistas de vocabulario en cdm (las necesita FeatureExtraction)"
 $PSQL < config/cdm_vocab_views.sql
+$PSQL < config/death_occurrence_view.sql
 
 echo "### 3c. Indice de busqueda de conceptos (multi-prefix, ver webapp/api /api/concepts)"
 $PSQL < config/search_indices.sql

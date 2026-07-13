@@ -41,6 +41,8 @@ export class AppState {
   }
 
   refreshSets(): void {
-    this.api.listConceptSets().subscribe((s) => (this.savedSets = s));
+    this.api.listConceptSets().subscribe((s) => {
+      this.savedSets = [...s].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    });
   }
 }

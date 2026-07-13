@@ -30,6 +30,7 @@ sed -E 's/CREATE TABLE /CREATE TABLE IF NOT EXISTS /; s/cdm\./cdm_danish./g' con
 
 echo "### 3. Vistas de vocabulario en cdm_danish (para FeatureExtraction/CohortMethod)"
 sed -E 's/cdm\./cdm_danish./g' config/cdm_vocab_views.sql | $PSQL
+sed -E 's/cdm\./cdm_danish./g' config/death_occurrence_view.sql | $PSQL
 
 echo "### 4. Tablas de results (DDL de WebAPI reapuntado a results_danish)"
 sed -E 's/results\./results_danish./g' config/ddl/results/webapi_results.sql | $PSQL

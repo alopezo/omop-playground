@@ -3,13 +3,23 @@ import { resolveToIds } from "./resolve.js";
 import { getConceptSet, type CsItem } from "./webapi.js";
 
 // Dominio -> tabla CDM + columnas (whitelist). dateCol = fecha del evento (para edad al índice).
+// "Death" no es una tabla OMOP con concept_id de evento (la tabla death real solo tiene
+// cause_concept_id, opcional) — apunta a la vista adaptadora death_occurrence
+// (config/death_occurrence_view.sql), que expone un concept_id constante (DEATH_CONCEPT_ID)
+// para que encaje con la misma forma EXISTS/temporal que usan report.ts/treatment-effect.ts/
+// longitudinal.ts para los demás dominios, sin necesitar cambios ahí.
 export const DOMAIN_TABLE: Record<string, { table: string; conceptCol: string; typeCol: string; dateCol: string }> = {
   Condition: { table: "condition_occurrence", conceptCol: "condition_concept_id", typeCol: "condition_type_concept_id", dateCol: "condition_start_date" },
   Drug: { table: "drug_exposure", conceptCol: "drug_concept_id", typeCol: "drug_type_concept_id", dateCol: "drug_exposure_start_date" },
   Procedure: { table: "procedure_occurrence", conceptCol: "procedure_concept_id", typeCol: "procedure_type_concept_id", dateCol: "procedure_date" },
   Measurement: { table: "measurement", conceptCol: "measurement_concept_id", typeCol: "measurement_type_concept_id", dateCol: "measurement_date" },
   Observation: { table: "observation", conceptCol: "observation_concept_id", typeCol: "observation_type_concept_id", dateCol: "observation_date" },
+  Death: { table: "death_occurrence", conceptCol: "death_concept_id", typeCol: "death_type_concept_id", dateCol: "death_date" },
 };
+
+// 434489 = "Dead" (SNOMED 419099009) — mismo concepto que emite death_occurrence y que ya
+// usa el concept set "Death" preexistente.
+export const DEATH_CONCEPT_ID = 434489;
 
 export const GENDER: Record<string, number> = { F: 8532, M: 8507 };
 
@@ -30,6 +40,8 @@ export interface CohortCriteria {
 }
 
 export async function criterionConceptIds(c: EventCriterion): Promise<number[]> {
+  // "Death" no usa concept set — es un criterio especial, siempre el mismo sentinel.
+  if (c.domain === "Death") return [DEATH_CONCEPT_ID];
   if (c.savedConceptSetId != null) {
     const cs = await getConceptSet(c.savedConceptSetId);
     return resolveToIds(cs.items);

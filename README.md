@@ -26,7 +26,7 @@ on top of CDM SQL, with no terminology server.
 | Dataset | Schema | Patients | Source |
 |---|---|---|---|
 | Eunomia (GiBleed) | `cdm` | ~2,700 | OHDSI's standard synthetic dataset |
-| IHTSDO BRCA scenario | `cdm_brca` | 300,000 | Custom-generated (`brca/generate_brca_omop.py`) — BRCA1 mutation → prevention → breast cancer |
+| IHTSDO Hospital Scenario | `cdm_hospital` | 300,000 | Custom-generated (`brca/generate_brca_omop.py` + `brca/generate_covid_omop.py`) — BRCA1 mutation → prevention → breast cancer, plus COVID-19 risk groups (comorbidities → pneumonia → death) on the same population |
 | Danish National Statistics (Synthetic) | `cdm_danish` | 1,000,000 | Custom-generated (`danish/generate_danish_omop.py`) — chronic conditions 2000–2020 |
 
 The vocabulary (Athena: SNOMED, ATC, RxNorm, RxNorm Extension, CVX) is **shared** across all
@@ -145,7 +145,7 @@ omop-playground/
 ## Notes
 - Athena vocabularies **don't go in git** (they're very large) — `vocabularies/` is gitignored.
 - The vocabulary is shared across all three datasets; clinical data lives in separate schemas
-  (`cdm`, `cdm_brca`, `cdm_danish`).
+  (`cdm`, `cdm_hospital`, `cdm_danish`).
 - `webapp-api`/`webapp-ui` in Docker expose the same ports (`3001`/`4300`) a host dev server
   would — if you need to run a separate `ng serve` for debugging, use a different port (`4300`
   is already taken by the container).
