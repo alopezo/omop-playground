@@ -15,7 +15,10 @@ import { AppState } from './app-state.service';
 
     <ul class="examples-list">
       <li *ngFor="let ex of examples" (click)="open(ex)" [class.disabled]="loading">
-        <span class="dom">{{ ex.moduleLabel }}</span>
+        <span class="badges">
+          <span class="dom">{{ ex.moduleLabel }}</span>
+          <span class="ds-badge" *ngIf="ex.data.dataset">{{ datasetLabel(ex.data.dataset) }}</span>
+        </span>
         <strong>{{ ex.title }}</strong>
         <p>{{ ex.description }}</p>
       </li>
@@ -35,6 +38,11 @@ export class ExamplesPageComponent {
 
   loading = false;
   error = '';
+
+  // Label legible del dataset (state.datasets viene de /api/datasets); fallback a la key.
+  datasetLabel(key: string): string {
+    return this.state.datasets.find((d) => d.key === key)?.label ?? key;
+  }
 
   // Solo se muestran los ejemplos cuyo dataset requerido está disponible en esta
   // instalación (state.datasets viene de /api/datasets, que refleja los schemas

@@ -97,6 +97,15 @@ export interface ResolveResult {
   truncated: boolean;
 }
 
+export interface EclExpandResult {
+  total: number;
+  tooMany: boolean;
+  limit: number;
+  concepts: { conceptId: number; conceptName: string; conceptCode: string }[];
+  mappedCount: number;
+  unmappedCount: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);
@@ -148,6 +157,10 @@ export class ApiService {
 
   deleteConceptSet(id: number): Observable<{ ok: boolean }> {
     return this.http.delete<{ ok: boolean }>(`/api/conceptsets/${id}`);
+  }
+
+  expandEcl(ecl: string): Observable<EclExpandResult> {
+    return this.http.post<EclExpandResult>('/api/ecl/expand', { ecl });
   }
 
   cohortSelect(criteria: CohortCriteria): Observable<CohortResult> {

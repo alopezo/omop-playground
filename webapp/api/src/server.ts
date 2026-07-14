@@ -7,6 +7,7 @@ import { runGroupComparison } from "./report.js";
 import { runTreatmentEffect } from "./treatment-effect.js";
 import { runLongitudinal, datasetDateRange, datasetSummary } from "./longitudinal.js";
 import { getHadesResult, prepareGibleedHadesCohorts } from "./hades.js";
+import { expandEcl } from "./ecl.js";
 import * as webapi from "./webapi.js";
 
 const app = express();
@@ -222,6 +223,15 @@ app.delete("/api/conceptsets/:id", async (req, res) => {
     res.json({ ok: true });
   } catch (e: any) {
     res.status(502).json({ error: e.message });
+  }
+});
+
+// Materializa una ECL vía SnowstormLite -> conceptos OMOP (para crear un concept set enumerado).
+app.post("/api/ecl/expand", async (req, res) => {
+  try {
+    res.json(await expandEcl(req.body?.ecl ?? ""));
+  } catch (e: any) {
+    res.status(400).json({ error: e.message });
   }
 });
 

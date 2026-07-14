@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, switchMap } from 'rxjs';
-import { ApiService, Concept, CsItem, ResolveResult } from './api.service';
+import { ApiService, Concept, CsItem, EclExpandResult, ResolveResult } from './api.service';
 import { AppState } from './app-state.service';
 
 @Component({
@@ -43,6 +43,7 @@ import { AppState } from './app-state.service';
             <option *ngFor="let s of state.savedSets" [value]="s.id" [selected]="s.id === currentSetId">{{ s.name }}</option>
           </select>
           <button (click)="newSet()">new</button>
+          <button (click)="openEcl()">+ from ECL</button>
         </div>
         <input class="csname" type="text" [(ngModel)]="csName" placeholder="Concept set name" />
         <p class="hint" *ngIf="!items.length">Add concepts with “+” from the search.</p>
@@ -67,7 +68,7 @@ import { AppState } from './app-state.service';
           <span class="trunc" *ngIf="resolved?.truncated">(showing first {{ resolved!.concepts.length }})</span>
         </div>
         <div class="actions" *ngIf="items.length">
-          <button class="save" (click)="save()" [disabled]="!csName.trim()">{{ currentSetId ? 'Update' : 'Create' }} in WebAPI</button>
+          <button class="save" (click)="save()" [disabled]="!csName.trim() || !dirty">Save</button>
           <button class="danger" *ngIf="currentSetId" (click)="deleteSet()" [disabled]="deleting">{{ deleting ? 'deleting…' : 'Delete' }}</button>
           <span class="savemsg">{{ saveMsg }}</span>
         </div>
@@ -89,6 +90,33 @@ import { AppState } from './app-state.service';
           <button class="load-more" *ngIf="visibleResolvedCount < resolved!.concepts.length" (click)="visibleResolvedCount = visibleResolvedCount + 100">
             Load more… ({{ visibleResolvedCount | number }} of {{ resolved!.concepts.length | number }})
           </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" *ngIf="eclOpen" (click)="closeEcl()">
+      <div class="modal" (click)="$event.stopPropagation()">
+        <h2>New concept set from ECL</h2>
+        <p class="hint">Paste an ECL expression (built elsewhere). It's expanded via SnowstormLite; each resulting SNOMED concept becomes one included item. Max {{ eclLimit | number }} members.</p>
+        <textarea class="ecl-input" [(ngModel)]="eclText" (ngModelChange)="onEclTextChange()" rows="4" placeholder="< 404684003 |Clinical finding (finding)| : 246075003 |Causative agent| = << 75032006 |Klebsiella|"></textarea>
+        <div class="actions">
+          <button (click)="testEcl()" [disabled]="!eclText.trim() || eclTesting">{{ eclTesting ? 'testing…' : 'Test' }}</button>
+          <span class="ecl-count" *ngIf="eclResult" [class.err]="eclResult.tooMany">
+            <ng-container *ngIf="eclResult.tooMany">{{ eclResult.total | number }} members — over the {{ eclResult.limit | number }} limit, narrow the ECL</ng-container>
+            <ng-container *ngIf="!eclResult.tooMany">{{ eclResult.total | number }} members · {{ eclResult.mappedCount | number }} in vocabulary<span *ngIf="eclResult.unmappedCount"> · {{ eclResult.unmappedCount | number }} skipped (not loaded)</span></ng-container>
+          </span>
+          <span class="ecl-count err" *ngIf="eclError">{{ eclError }}</span>
+        </div>
+        <ng-container *ngIf="eclResult && !eclResult.tooMany && eclResult.mappedCount">
+          <input class="csname" type="text" [(ngModel)]="eclName" placeholder="Concept set name" />
+          <div class="ecl-flags">
+            <label class="chk"><input type="checkbox" [(ngModel)]="eclDescendants" /> include descendants for all members</label>
+            <label class="chk"><input type="checkbox" [(ngModel)]="eclMapped" /> map to source codes for all members</label>
+          </div>
+        </ng-container>
+        <div class="actions modal-foot">
+          <button class="save" (click)="createFromEcl()" [disabled]="!canCreateEcl() || eclCreating">{{ eclCreating ? 'creating…' : 'Create in WebAPI' }}</button>
+          <button (click)="closeEcl()">Cancel</button>
         </div>
       </div>
     </div>
@@ -115,7 +143,32 @@ export class ConceptSetsComponent implements OnInit {
   visibleResolvedCount = 100;
   saveMsg = '';
   deleting = false;
+  // Cambios sin guardar: el botón Save se deshabilita si el estado actual coincide con el último
+  // guardado/cargado. Se compara contra un snapshot (nombre + flags de cada ítem), así retocar
+  // algo y volverlo a dejar como estaba vuelve a deshabilitar Save.
+  private cleanSnapshot = this.snapshot();
   private resolve$ = new Subject<void>();
+
+  private snapshot(): string {
+    return JSON.stringify({
+      n: this.csName.trim(),
+      i: this.items.map((it) => [it.conceptId, it.isExcluded, it.includeDescendants, it.includeMapped]),
+    });
+  }
+  private markClean(): void { this.cleanSnapshot = this.snapshot(); }
+  get dirty(): boolean { return this.snapshot() !== this.cleanSnapshot; }
+
+  // Diálogo "new from ECL".
+  eclOpen = false;
+  eclText = '';
+  eclName = '';
+  eclTesting = false;
+  eclCreating = false;
+  eclDescendants = false;
+  eclMapped = false;
+  eclError = '';
+  eclLimit = 1000;
+  eclResult?: EclExpandResult;
 
   // WebAPI codifica "válido" como el string "V" (nunca null) — a diferencia de
   // Concept.invalid_reason (null = válido, usado en la tabla de resueltos de abajo).
@@ -152,20 +205,20 @@ export class ConceptSetsComponent implements OnInit {
   }
   onLoadSet(val: string): void { const id = Number(val); if (id) this.loadSet(id); }
   loadSet(id: number): void {
-    this.api.getConceptSet(id).subscribe((cs) => { this.currentSetId = cs.id; this.csName = cs.name; this.items = cs.items; this.preview(); });
+    this.api.getConceptSet(id).subscribe((cs) => { this.currentSetId = cs.id; this.csName = cs.name; this.items = cs.items; this.markClean(); this.preview(); });
   }
-  newSet(): void { this.currentSetId = undefined; this.csName = ''; this.items = []; this.resolved = undefined; this.saveMsg = ''; }
+  newSet(): void { this.currentSetId = undefined; this.csName = ''; this.items = []; this.resolved = undefined; this.saveMsg = ''; this.markClean(); }
   save(): void {
     if (!this.csName.trim() || !this.items.length) return;
     this.saveMsg = 'saving…';
     if (this.currentSetId) {
       this.api.updateConceptSet(this.currentSetId, this.csName.trim(), this.items).subscribe({
-        next: () => { this.saveMsg = 'saved ✓ (visible in Atlas)'; this.state.refreshSets(); },
+        next: () => { this.saveMsg = 'saved ✓ (visible in Atlas)'; this.markClean(); this.state.refreshSets(); },
         error: (e) => (this.saveMsg = 'error: ' + (e?.error?.error ?? e.message)),
       });
     } else {
       this.api.createConceptSet(this.csName.trim(), this.items).subscribe({
-        next: (r) => { this.currentSetId = r.id; this.saveMsg = 'created ✓ (visible in Atlas)'; this.state.refreshSets(); },
+        next: (r) => { this.currentSetId = r.id; this.saveMsg = 'created ✓ (visible in Atlas)'; this.markClean(); this.state.refreshSets(); },
         error: (e) => (this.saveMsg = 'error: ' + (e?.error?.error ?? e.message)),
       });
     }
@@ -177,6 +230,50 @@ export class ConceptSetsComponent implements OnInit {
     this.api.deleteConceptSet(this.currentSetId).subscribe({
       next: () => { this.deleting = false; this.newSet(); this.state.refreshSets(); },
       error: (e) => { this.deleting = false; this.saveMsg = 'error: ' + (e?.error?.error ?? e.message); },
+    });
+  }
+
+  openEcl(): void {
+    this.eclOpen = true;
+    this.eclText = '';
+    this.eclName = '';
+    this.eclResult = undefined;
+    this.eclError = '';
+    this.eclDescendants = false;
+    this.eclMapped = false;
+  }
+  closeEcl(): void { this.eclOpen = false; }
+  onEclTextChange(): void { this.eclResult = undefined; this.eclError = ''; }
+  testEcl(): void {
+    if (!this.eclText.trim()) return;
+    this.eclTesting = true;
+    this.eclResult = undefined;
+    this.eclError = '';
+    this.api.expandEcl(this.eclText.trim()).subscribe({
+      next: (r) => { this.eclResult = r; this.eclTesting = false; },
+      error: (e) => { this.eclTesting = false; this.eclError = e?.error?.error ?? e.message ?? 'ECL error'; },
+    });
+  }
+  canCreateEcl(): boolean {
+    return !!this.eclResult && !this.eclResult.tooMany && this.eclResult.mappedCount > 0 && !!this.eclName.trim();
+  }
+  createFromEcl(): void {
+    if (!this.canCreateEcl() || !this.eclResult) return;
+    const items: CsItem[] = this.eclResult.concepts.map((c) => ({
+      conceptId: c.conceptId,
+      isExcluded: false,
+      includeDescendants: this.eclDescendants,
+      includeMapped: this.eclMapped,
+    }));
+    this.eclCreating = true;
+    this.api.createConceptSet(this.eclName.trim(), items).subscribe({
+      next: (r) => {
+        this.eclCreating = false;
+        this.eclOpen = false;
+        this.state.refreshSets();
+        this.loadSet(r.id);
+      },
+      error: (e) => { this.eclCreating = false; this.eclError = 'error: ' + (e?.error?.error ?? e.message); },
     });
   }
 }

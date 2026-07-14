@@ -127,6 +127,16 @@ tbody tr:hover { background: #f7f9fc; }
 .load-more { display: block; width: 100%; margin-top: 0; border: none; border-top: 1px solid #eceff3; border-radius: 0; background: #f7f9fc; color: #534ab7; font-size: 0.8rem; padding: 0.5rem; }
 .load-more:hover { background: #eeedfe; }
 
+/* ===== modal (new-from-ECL) ===== */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.45); display: flex; align-items: flex-start; justify-content: center; padding: 4rem 1rem; z-index: 50; }
+.modal { background: #fff; border-radius: 10px; padding: 1.25rem 1.5rem; width: 100%; max-width: 560px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
+.modal h2 { margin-top: 0; }
+.ecl-input { width: 100%; box-sizing: border-box; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.85rem; padding: 0.5rem; border: 1px solid #d1d5db; border-radius: 6px; resize: vertical; }
+.ecl-count { font-size: 0.85rem; color: #0f6e56; }
+.ecl-count.err { color: #b91c1c; }
+.ecl-flags { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.5rem 0; }
+.modal-foot { margin-top: 1rem; border-top: 1px solid #eceff3; padding-top: 0.85rem; }
+
 /* ===== cohorts ===== */
 .demo, .addcrit { margin-bottom: 0.75rem; }
 .note { font-size: 0.8rem; color: #6b7280; background: #f8fafc; border-left: 3px solid #cbd5e1; padding: 0.5rem 0.75rem; margin: 0 0 0.75rem; border-radius: 0 4px 4px 0; }
@@ -160,7 +170,8 @@ tbody tr:hover { background: #f7f9fc; }
 .examples-list li:hover { background: #f7f9fc; border-color: #1d9e75; }
 .examples-list li.disabled { opacity: 0.6; cursor: default; }
 .examples-list li.disabled:hover { background: #fff; border-color: #e5e7eb; }
-.examples-list .dom { display: inline-block; margin-bottom: 0.4rem; }
+.examples-list .badges { display: flex; gap: 0.4rem; margin-bottom: 0.4rem; }
+.ds-badge { font-size: 0.7rem; background: #ecfdf5; color: #0f6e56; padding: 0.1rem 0.4rem; border-radius: 4px; }
 .examples-list strong { display: block; font-size: 0.95rem; color: #111827; }
 .examples-list p { margin: 0.25rem 0 0; font-size: 0.85rem; color: #6b7280; }
 .hint.err { color: #b91c1c; }
