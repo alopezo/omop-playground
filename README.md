@@ -117,6 +117,9 @@ bash scripts/rebuild.sh
 For the synthetic datasets (BRCA, Danish), see `scripts/build_brca_source.sh` and
 `scripts/build_danish_source.sh`.
 
+To load your own clinical data as a new dataset (the import/ETL path — mapping your source
+codes to OMOP standard concepts), see **[docs/importing-clinical-data.md](docs/importing-clinical-data.md)**.
+
 Webapp development details (running without Docker, API endpoints) are in
 **[webapp/README.md](webapp/README.md)**.
 
