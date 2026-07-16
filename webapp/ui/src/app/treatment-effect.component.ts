@@ -32,7 +32,7 @@ interface TreatmentEffectExampleData {
   selector: 'app-treatment-effect',
   imports: [CommonModule, FormsModule],
   template: `
-    <h1>Treatment Effect</h1>
+    <div class="page-head"><h1>Treatment Effect</h1><button class="clear-btn" (click)="clear()">Clear</button></div>
     <p class="sub">Measure outcomes occurring after a treatment (or other exposure), relative to a base cohort's index date — unlike Group Comparison, order in time matters here.</p>
 
     <div class="gc-grid">
@@ -235,6 +235,29 @@ export class TreatmentEffectComponent implements OnInit {
   private baseCountReqId = 0;
 
   private setName(id?: number) { return this.state.savedSets.find((s) => s.id === id)?.name; }
+
+  clear(): void {
+    this.gender = '';
+    this.baseInclusion = [];
+    this.treatments = [];
+    this.outcomes = [];
+    this.includeOthers = false;
+    this.newUserDesign = false;
+    this.washoutDays = 365;
+    this.priorObservationDays = 365;
+    this.riskWindowStartDays = 0;
+    this.riskWindowEndDays = 1095;
+    this.excludePriorOutcome = true;
+    this.baseSetId = undefined; this.baseDomain = 'Condition';
+    this.treatmentName = ''; this.treatmentSetId = undefined; this.treatmentDomain = 'Drug';
+    this.outName = ''; this.outSetId = undefined; this.outDomain = 'Condition';
+    this.result = undefined;
+    this.chartCaption = undefined;
+    this.relativeRisks = undefined;
+    this.hadesResult = undefined;
+    this.hadesEligible = false;
+    this.baseCount = undefined;
+  }
 
   ngOnInit(): void {
     const pending = this.examplesRegistry.consumePending('treatment-effect');

@@ -12,7 +12,8 @@ body {
   background: #0f172a; color: #cbd5e1; padding: 1.25rem 0;
   display: flex; flex-direction: column;
 }
-.brand { padding: 0 1.25rem 1.25rem; }
+.brand { padding: 0 1.25rem 1.25rem; display: block; text-decoration: none; cursor: pointer; }
+.brand:hover .logo { color: #1d9e75; }
 .logo { font-size: 1.25rem; font-weight: 600; color: #fff; }
 .logo-sub { font-size: 0.75rem; color: #64748b; letter-spacing: 0.05em; text-transform: uppercase; }
 .sidebar nav { display: flex; flex-direction: column; }
@@ -29,6 +30,9 @@ body {
 .main { flex: 1; padding: 1.5rem 2rem; max-width: 1120px; }
 h1 { margin: 0 0 0.25rem; font-size: 1.5rem; font-weight: 600; }
 .sub { margin: 0 0 1.25rem; color: #6b7280; font-size: 0.9rem; }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.clear-btn { flex-shrink: 0; font-size: 0.8rem; color: #6b7280; background: #fff; border: 1px solid #d1d5db; border-radius: 6px; padding: 0.3rem 0.7rem; }
+.clear-btn:hover { background: #f7f9fc; color: #b91c1c; border-color: #f3c2c2; }
 h2 { margin: 0 0 0.75rem; font-size: 1.05rem; font-weight: 600; }
 h3 { font-size: 0.9rem; margin: 0 0 0.4rem; font-weight: 600; }
 

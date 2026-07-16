@@ -9,7 +9,7 @@ import { AppState } from './app-state.service';
   selector: 'app-concept-sets',
   imports: [CommonModule, FormsModule],
   template: `
-    <h1>Concept Sets</h1>
+    <div class="page-head"><h1>Concept Sets</h1><button class="clear-btn" (click)="clearAll()">Clear</button></div>
     <p class="sub">Search the vocabulary and build reusable concept sets (with descendants, mapped concepts, exclusions) — saved to WebAPI, shared with Atlas.</p>
     <div class="cols">
       <div class="search panel">
@@ -208,6 +208,8 @@ export class ConceptSetsComponent implements OnInit {
     this.api.getConceptSet(id).subscribe((cs) => { this.currentSetId = cs.id; this.csName = cs.name; this.items = cs.items; this.markClean(); this.preview(); });
   }
   newSet(): void { this.currentSetId = undefined; this.csName = ''; this.items = []; this.resolved = undefined; this.saveMsg = ''; this.markClean(); }
+  // Clear del tab: además del builder (newSet) resetea la búsqueda de conceptos.
+  clearAll(): void { this.query = ''; this.results = []; this.loading = false; this.newSet(); }
   save(): void {
     if (!this.csName.trim() || !this.items.length) return;
     this.saveMsg = 'saving…';

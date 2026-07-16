@@ -1,9 +1,9 @@
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand">
+    <a class="brand" routerLink="/datasets" (click)="goHome()" title="Home — reset all tabs">
       <div class="logo">Snolytical</div>
       <div class="logo-sub">OMOP CDM</div>
-    </div>
+    </a>
     <div class="ds-foot" *ngIf="state.selectedDataset">
       <span class="muted">Active dataset</span>
       <select [(ngModel)]="state.selectedDataset">

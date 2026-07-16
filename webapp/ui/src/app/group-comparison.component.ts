@@ -34,7 +34,7 @@ async function loadPlotly(): Promise<typeof Plotly> {
   selector: 'app-group-comparison',
   imports: [CommonModule, FormsModule],
   template: `
-    <h1>Group Comparison</h1>
+    <div class="page-head"><h1>Group Comparison</h1><button class="clear-btn" (click)="clear()">Clear</button></div>
     <p class="sub">Split a base cohort into groups and measure outcome frequencies across them — timeless, no ordering between group and outcome. For exposure→outcome analysis where timing matters, use Treatment Effect.</p>
 
     <div class="gc-grid">
@@ -168,6 +168,21 @@ export class GroupComparisonComponent implements OnInit {
   private baseCountReqId = 0;
 
   private setName(id?: number) { return this.state.savedSets.find((s) => s.id === id)?.name; }
+
+  clear(): void {
+    this.gender = '';
+    this.baseInclusion = [];
+    this.groups = [];
+    this.outcomes = [];
+    this.includeOthers = false;
+    this.baseSetId = undefined; this.baseDomain = 'Condition';
+    this.groupName = ''; this.groupSetId = undefined; this.groupDomain = 'Drug';
+    this.outName = ''; this.outSetId = undefined; this.outDomain = 'Condition';
+    this.result = undefined;
+    this.chartCaption = undefined;
+    this.relativeRisks = undefined;
+    this.baseCount = undefined;
+  }
 
   ngOnInit(): void {
     const pending = this.examplesRegistry.consumePending('group-comparison');

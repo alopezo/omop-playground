@@ -33,7 +33,7 @@ interface LongitudinalExampleData {
   selector: 'app-longitudinal',
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <h1>Longitudinal</h1>
+    <div class="page-head"><h1>Longitudinal</h1><button class="clear-btn" (click)="clear()">Clear</button></div>
     <p class="sub">Track incidence or prevalence of events over time in a base cohort, comparing curves side by side. See <a routerLink="/examples">Examples</a> for ready-made scenarios.</p>
 
     <div class="gc-grid">
@@ -159,6 +159,21 @@ export class LongitudinalComponent implements OnInit, OnDestroy {
   baseCount?: number;
   baseCountLoading = false;
   private baseCountReqId = 0;
+
+  clear(): void {
+    this.gender = '';
+    this.baseInclusion = [];
+    this.baseSetId = undefined; this.baseDomain = 'Condition';
+    this.granularity = 'month';
+    this.measure = 'incidence';
+    this.events = [];
+    this.eventName = ''; this.eventSetId = undefined; this.eventDomain = 'Condition';
+    this.result = undefined;
+    this.chartCaption = undefined;
+    this.baseCount = undefined;
+    // Vuelve las fechas al rango real del dataset activo (mismo criterio que al entrar sin ejemplo).
+    this.applyDatasetDateRange(this.state.selectedDataset);
+  }
 
   // Examples resolve events by name so they keep working if a concept set is deleted and
   // recreated with a different id.

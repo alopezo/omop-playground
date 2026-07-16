@@ -24,7 +24,7 @@ interface CohortsExampleData {
   selector: 'app-cohorts',
   imports: [CommonModule, FormsModule, GenderPieComponent, TopCodesGridComponent, InactiveCodesComponent],
   template: `
-    <h1>Cohorts</h1>
+    <div class="page-head"><h1>Cohorts</h1><button class="clear-btn" (click)="clear()">Clear</button></div>
     <p class="sub">Define a cohort by demographics and event criteria, and see its patient count and demographic breakdown.</p>
     <div class="panel">
       <div class="demo row">
@@ -132,6 +132,18 @@ export class CohortsComponent implements OnInit {
   newCritKind: 'inclusion' | 'exclusion' = 'inclusion';
   cohResult?: CohortResult;
   cohLoading = false;
+
+  clear(): void {
+    this.cohGender = '';
+    this.cohMinAge = null;
+    this.cohMaxAge = null;
+    this.inclusion = [];
+    this.exclusion = [];
+    this.newCritSetId = undefined;
+    this.newCritDomain = 'Condition';
+    this.newCritKind = 'inclusion';
+    this.cohResult = undefined;
+  }
 
   ngOnInit(): void {
     const pending = this.examplesRegistry.consumePending('cohorts');

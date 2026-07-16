@@ -19,4 +19,8 @@ export class ExamplesRegistry {
     this.pending = undefined;
     return data;
   }
+
+  clear(): void {
+    this.pending = undefined;
+  }
 }
