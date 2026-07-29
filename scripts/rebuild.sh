@@ -71,14 +71,23 @@ $PSQL < config/ddl/omop_cdm_5.3_indices.sql
 echo "### 6. Tablas de results (DDL generado por WebAPI)"
 $PSQL < config/ddl/results/webapi_results.sql
 
-echo "### 7. Achilles"
-docker build -q --platform=linux/amd64 -t omop-achilles ./achilles/ >/dev/null
-docker run --rm --network $NET \
-  -e DB_HOST=db -e DB_PORT=5432 -e DB_NAME=omop -e DB_USER=omop -e DB_PASS=omop \
-  omop-achilles
+# Pasos 7-8 = CARACTERIZACION descriptiva para la seccion Data Sources de Atlas
+# (dashboards de poblacion/prevalencia + treemaps). Es OPTATIVA: el CDM queda
+# 100% usable sin esto (cohortes, concept sets, Characterization/IR en vivo,
+# HADES). Achilles ademas es lento en Apple Silicon (imagen amd64 emulada).
+# Para saltearla: SKIP_CHARACTERIZATION=1 bash scripts/rebuild.sh
+if [ -n "${SKIP_CHARACTERIZATION:-}" ]; then
+  echo "### 7-8. Caracterizacion (Achilles + concept_hierarchy) OMITIDA (SKIP_CHARACTERIZATION)"
+else
+  echo "### 7. Achilles"
+  docker build -q --platform=linux/amd64 -t omop-achilles ./achilles/ >/dev/null
+  docker run --rm --network $NET \
+    -e DB_HOST=db -e DB_PORT=5432 -e DB_NAME=omop -e DB_USER=omop -e DB_PASS=omop \
+    omop-achilles
 
-echo "### 8. concept_hierarchy (jerarquia SNOMED)"
-$PSQL < config/build_concept_hierarchy.sql
+  echo "### 8. concept_hierarchy (jerarquia SNOMED)"
+  $PSQL < config/build_concept_hierarchy.sql
+fi
 
 echo "### 9. Limpiar cache de WebAPI y refrescar la fuente"
 # WebAPI cachea los reports de Data Sources en ohdsi.achilles_cache (en la DB, no

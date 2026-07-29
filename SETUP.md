@@ -212,3 +212,31 @@ Coverage by domain:
 | Atlas | http://localhost:8080/atlas/ |
 | WebAPI | http://localhost:8080/WebAPI/info |
 | PostgreSQL | localhost:5432 / db=omop / user=omop / pass=omop |
+
+---
+
+## 11. HADES / CohortMethod natively (fast path on Apple Silicon)
+
+The `hades` compose service uses `ohdsi/broadsea-hades`, which is published **only for
+`linux/amd64`**. On Apple Silicon it runs emulated under QEMU/Rosetta, and FeatureExtraction's
+covariate construction takes **hours** (the JVM/C++/Andromeda layers are all emulated; the SQL
+itself runs natively on Postgres). R and the HADES packages (`CohortMethod`, `FeatureExtraction`,
+`DatabaseConnector`, `Cyclops`, `Andromeda`) do run natively on arm64 (CRAN ships arm64 binaries),
+so the fast path is to run them on the host against the container's Postgres.
+
+```bash
+# One-time: installs R (Homebrew), configures the JDK for rJava, installs the HADES
+# packages + the Postgres JDBC driver (into hades/jdbc/, gitignored).
+bash scripts/setup_hades_native.sh
+
+# Prepare the Eunomia analytic cohorts 9001/9002/9003 (real celecoxib/diclofenac/GI-bleed):
+curl -X POST http://localhost:3001/api/hades/prepare-cohorts
+
+# Run the SAME hades/run_cohortmethod.R natively (minutes instead of hours):
+bash scripts/run_hades_native.sh
+```
+
+`run_hades_native.sh` is parameterized by env vars (`CDM_SCHEMA`, `RESULTS_SCHEMA`,
+`TARGET_ID`/`COMPARATOR_ID`/`OUTCOME_ID`, `RISK_END`…), same as the compose service, so it can
+target other sources once their cohorts are populated. Result lands in
+`hades/output/cohortmethod-result.json` (read by the webapp's Treatment Effect view).

@@ -7,11 +7,35 @@
 # Reusa los DDL oficiales rendereados, reapuntados con sed a los schemas nuevos
 # (mismo patrón que scripts/build_brca_source.sh).
 #
-# Uso (desde la raíz del repo): bash scripts/build_danish_source.sh /ruta/al/generated-patients-longitudinal.ndjson
+# El dataset viene comiteado como asset (danish/generated-patients-longitudinal.ndjson.zip,
+# ~4.7MB). Sin argumento, el script lo auto-extrae -> cualquiera que clone el repo puede
+# reconstruir la fuente Danish sin conseguir el ndjson aparte. Se puede pasar una ruta
+# explicita para usar otro archivo.
+#
+# Uso (desde la raíz del repo):
+#   bash scripts/build_danish_source.sh                         # usa el asset comiteado
+#   bash scripts/build_danish_source.sh /ruta/al/dataset.ndjson # usa un ndjson propio
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
-DATA_FILE_HOST="${1:?Pasa la ruta al .ndjson (ej. ~/Downloads/generated-patients-longitudinal.ndjson)}"
-[ -f "$DATA_FILE_HOST" ] || { echo "No existe: $DATA_FILE_HOST"; exit 1; }
+ASSET_ZIP="danish/generated-patients-longitudinal.ndjson.zip"
+DEFAULT_NDJSON="danish/generated-patients-longitudinal.ndjson"
+
+if [ $# -ge 1 ]; then
+  DATA_FILE_HOST="$1"
+  [ -f "$DATA_FILE_HOST" ] || { echo "No existe: $DATA_FILE_HOST"; exit 1; }
+else
+  # Sin ruta: extraer el asset comiteado (cachea el ndjson; no re-extrae si ya esta)
+  if [ ! -f "$DEFAULT_NDJSON" ]; then
+    [ -f "$ASSET_ZIP" ] || { echo "No se paso ruta y falta el asset $ASSET_ZIP"; exit 1; }
+    echo "### 0. Extrayendo dataset del asset $ASSET_ZIP"
+    unzip -o -q "$ASSET_ZIP" generated-patients-longitudinal.ndjson -d danish/
+  fi
+  DATA_FILE_HOST="$DEFAULT_NDJSON"
+fi
+# docker -v exige ruta absoluta
+DATA_FILE_HOST="$(cd "$(dirname "$DATA_FILE_HOST")" && pwd)/$(basename "$DATA_FILE_HOST")"
+echo "### Dataset: $DATA_FILE_HOST"
 
 DB=omop-db
 NET=omop-playground_default

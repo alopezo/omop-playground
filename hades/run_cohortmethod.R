@@ -35,31 +35,69 @@ message(sprintf(">> Estudio: target=%d comparator=%d outcome=%d  (cdm=%s, result
 covSettings <- FeatureExtraction::createDefaultCovariateSettings(
   excludedCovariateConceptIds = EXCLUDE, addDescendantsToExclude = TRUE)
 
-cmData <- getDbCohortMethodData(
-  connectionDetails = cd, cdmDatabaseSchema = CDM,
-  targetId = TARGET, comparatorId = COMPARATOR, outcomeIds = OUTCOME,
-  exposureDatabaseSchema = RES, exposureTable = "cohort",
-  outcomeDatabaseSchema  = RES, outcomeTable  = "cohort",
-  cdmVersion = "5", covariateSettings = covSettings)
-print(summary(cmData))
+# CohortMethod >= 5 reagrupo los parametros en objetos "*Args" (y movio dedup/
+# firstExposure/washout al fetch). Detectamos la API por la firma de la funcion
+# para soportar tanto el CohortMethod viejo (imagen ohdsi/broadsea-hades) como el
+# 6.x nativo, reproduciendo EXACTAMENTE la misma semantica del estudio.
+argsApi <- !("covariateSettings" %in% names(formals(getDbCohortMethodData)))
 
-studyPop <- createStudyPopulation(
-  cohortMethodData = cmData, outcomeId = OUTCOME,
-  firstExposureOnly = FALSE, washoutPeriod = 0,
-  removeDuplicateSubjects = "remove all", removeSubjectsWithPriorOutcome = TRUE,
-  minDaysAtRisk = 1,
-  riskWindowStart = 0, startAnchor = "cohort start",
-  riskWindowEnd = RISK_END, endAnchor = RISK_END_ANCHOR)
-message(sprintf("   Poblacion de estudio: %d sujetos", nrow(studyPop)))
+if (argsApi) {
+  cmData <- getDbCohortMethodData(
+    connectionDetails = cd, cdmDatabaseSchema = CDM,
+    targetId = TARGET, comparatorId = COMPARATOR, outcomeIds = OUTCOME,
+    exposureDatabaseSchema = RES, exposureTable = "cohort",
+    outcomeDatabaseSchema  = RES, outcomeTable  = "cohort",
+    getDbCohortMethodDataArgs = createGetDbCohortMethodDataArgs(
+      removeDuplicateSubjects = "remove all", firstExposureOnly = FALSE,
+      washoutPeriod = 0, restrictToCommonPeriod = FALSE,
+      covariateSettings = covSettings))
+  print(summary(cmData))
 
-message(">> Propensity score (Cyclops, LASSO)...")
-ps <- createPs(cohortMethodData = cmData, population = studyPop)
-message(sprintf("   AUC del PS: %.3f", computePsAuc(ps)))
+  studyPop <- createStudyPopulation(
+    cohortMethodData = cmData, outcomeId = OUTCOME,
+    createStudyPopulationArgs = createCreateStudyPopulationArgs(
+      removeSubjectsWithPriorOutcome = TRUE, minDaysAtRisk = 1,
+      riskWindowStart = 0, startAnchor = "cohort start",
+      riskWindowEnd = RISK_END, endAnchor = RISK_END_ANCHOR))
+  message(sprintf("   Poblacion de estudio: %d sujetos", nrow(studyPop)))
 
-matched <- matchOnPs(ps, caliper = 0.2, caliperScale = "standardized logit", maxRatio = 1)
-message(sprintf("   Tras matching 1:1: %d sujetos", nrow(matched)))
+  message(">> Propensity score (Cyclops, LASSO)...")
+  ps <- createPs(cohortMethodData = cmData, population = studyPop)
+  message(sprintf("   AUC del PS: %.3f", computePsAuc(ps)))
 
-om <- fitOutcomeModel(population = matched, modelType = "cox")
+  matched <- matchOnPs(ps, matchOnPsArgs = createMatchOnPsArgs(
+    caliper = 0.2, caliperScale = "standardized logit", maxRatio = 1))
+  message(sprintf("   Tras matching 1:1: %d sujetos", nrow(matched)))
+
+  om <- fitOutcomeModel(population = matched,
+    fitOutcomeModelArgs = createFitOutcomeModelArgs(modelType = "cox"))
+} else {
+  cmData <- getDbCohortMethodData(
+    connectionDetails = cd, cdmDatabaseSchema = CDM,
+    targetId = TARGET, comparatorId = COMPARATOR, outcomeIds = OUTCOME,
+    exposureDatabaseSchema = RES, exposureTable = "cohort",
+    outcomeDatabaseSchema  = RES, outcomeTable  = "cohort",
+    cdmVersion = "5", covariateSettings = covSettings)
+  print(summary(cmData))
+
+  studyPop <- createStudyPopulation(
+    cohortMethodData = cmData, outcomeId = OUTCOME,
+    firstExposureOnly = FALSE, washoutPeriod = 0,
+    removeDuplicateSubjects = "remove all", removeSubjectsWithPriorOutcome = TRUE,
+    minDaysAtRisk = 1,
+    riskWindowStart = 0, startAnchor = "cohort start",
+    riskWindowEnd = RISK_END, endAnchor = RISK_END_ANCHOR)
+  message(sprintf("   Poblacion de estudio: %d sujetos", nrow(studyPop)))
+
+  message(">> Propensity score (Cyclops, LASSO)...")
+  ps <- createPs(cohortMethodData = cmData, population = studyPop)
+  message(sprintf("   AUC del PS: %.3f", computePsAuc(ps)))
+
+  matched <- matchOnPs(ps, caliper = 0.2, caliperScale = "standardized logit", maxRatio = 1)
+  message(sprintf("   Tras matching 1:1: %d sujetos", nrow(matched)))
+
+  om <- fitOutcomeModel(population = matched, modelType = "cox")
+}
 res <- om$outcomeModelTreatmentEstimate
 hr <- exp(res$logRr)
 ciLow <- exp(res$logLb95)

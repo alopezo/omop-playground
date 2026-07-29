@@ -86,36 +86,70 @@ run `npm run start` / `ng serve` by hand. After changing code:
 docker compose build webapp-api webapp-ui && docker compose up -d webapp-api webapp-ui
 ```
 
-To run HADES/CohortMethod (a manual job, not a long-running service):
+To run HADES/CohortMethod (an **optional** manual job, not a long-running service):
 
 ```bash
 curl -X POST http://localhost:3001/api/hades/prepare-cohorts   # prepares cohorts 9001/9002/9003
-docker compose --profile hades run --rm hades Rscript hades/run_cohortmethod.R
+# then pick ONE runner:
+bash scripts/run_hades_native.sh                                            # native R — fast; setup once (SETUP §11)
+docker compose --profile hades run --rm hades Rscript hades/run_cohortmethod.R   # Docker — slow on Apple Silicon (hours)
 ```
 
 The adjusted result lands in `hades/output/cohortmethod-result.json` (gitignored — regenerated
-on every run), and the webapp reads it to display it in Treatment Effect.
+on every run), and the webapp reads it to display it in Treatment Effect. On Apple Silicon
+prefer the native runner (`ohdsi/broadsea-hades` is amd64-only → emulated). See SETUP.md §11.
 
 ---
 
 ## First run / rebuilding the CDM
 
-Bringing the stack up doesn't load any data by itself — you need the Athena vocabulary and to
-run the canonical rebuild once. See **[SETUP.md](SETUP.md)** for the full guide (requirements,
-registering the source in WebAPI, downloading vocabularies, `scripts/rebuild.sh`, and a table
-of documented gotchas). Summary:
+Bringing the stack up doesn't load any data by itself. See **[SETUP.md](SETUP.md)** for the
+full guide, and **[CLAUDE.md](CLAUDE.md)** for a step-by-step onboarding runbook (also usable by
+an AI assistant). Ordered summary — **required** unless marked optional:
 
 ```bash
-# 1. Athena vocabulary (SNOMED + ATC + RxNorm + RxNorm Extension + CVX) into the container
+# 1. REQUIRED — start the stack; wait ~2 min for WebAPI to be healthy (Flyway migrations)
+docker compose up -d
+
+# 2. REQUIRED — Athena vocabulary (MANUAL: download from https://athena.ohdsi.org/ with an
+#    account, choosing SNOMED + ATC + RxNorm + RxNorm Extension + CVX + UCUM), then:
 unzip vocabulary_download_*.zip -d /tmp/athena_vocab/
 docker cp /tmp/athena_vocab/. omop-db:/tmp/athena_vocab/
 
-# 2. Canonical rebuild: official DDL + vocabulary + Eunomia + PKs/indices + Achilles + hierarchy
+# 3. REQUIRED — one-time WebAPI wiring (source + pg_hba trust + permissions): see SETUP.md §4
+
+# 4. REQUIRED — build the base CDM: official DDL + vocabulary + Eunomia + PKs/indices + results
+#    (its last steps, Achilles + hierarchy, are the OPTIONAL characterization — see below)
 bash scripts/rebuild.sh
+#    …or skip the slow characterization (recommended on Apple Silicon):
+SKIP_CHARACTERIZATION=1 bash scripts/rebuild.sh
 ```
 
-For the synthetic datasets (BRCA, Danish), see `scripts/build_brca_source.sh` and
-`scripts/build_danish_source.sh`.
+**Optional — extra datasets** (each registers itself as a new WebAPI source, shares `vocab`):
+
+```bash
+bash scripts/build_brca_source.sh && bash scripts/add_covid_scenario.sh   # 300k synthetic
+bash scripts/build_danish_source.sh                                       # 1M, auto-extracts the committed asset
+bash scripts/build_danish_source.sh /path/to/dataset.ndjson               # or your own NDJSON
+```
+
+The Danish dataset ships as a committed asset (`danish/generated-patients-longitudinal.ndjson.zip`,
+~4.7 MB), so its build script auto-extracts it — no separate download needed.
+
+**Optional — characterization for Atlas Data Sources** (descriptive dashboards + treemaps): run
+by default inside `scripts/rebuild.sh` (Achilles); not needed for cohorts, concept sets, live
+Characterization/Incidence Rates, or HADES. Skip with `SKIP_CHARACTERIZATION=1`.
+
+**Optional — propensity-score example** (celecoxib vs diclofenac on Eunomia): see the HADES
+section below.
+
+### HADES / CohortMethod natively (Apple Silicon)
+
+The official `ohdsi/broadsea-hades` image is `linux/amd64`-only, so on Apple Silicon it runs
+emulated under Rosetta and FeatureExtraction takes hours. R and the HADES packages run fine
+natively on arm64, so `scripts/setup_hades_native.sh` installs them on the host (once) and
+`scripts/run_hades_native.sh` runs the same `hades/run_cohortmethod.R` against the container's
+Postgres — minutes instead of hours. See [SETUP.md](SETUP.md) §11.
 
 To load your own clinical data as a new dataset (the import/ETL path — mapping your source
 codes to OMOP standard concepts), see **[docs/importing-clinical-data.md](docs/importing-clinical-data.md)**.
@@ -140,7 +174,7 @@ omop-playground/
 │   └── ui/                     # Angular 19
 ├── docs/                       # references (e.g. the OHDSI celecoxib/GI-bleed example)
 ├── SETUP.md                    # canonical OHDSI stack installation guide
-└── CLAUDE.md                   # project context/plan for assistance with Claude Code
+└── CLAUDE.md / AGENTS.md       # onboarding runbook + context for AI assistants (kept identical)
 ```
 
 ---
